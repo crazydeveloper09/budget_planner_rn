@@ -1,21 +1,22 @@
-import { useTranslation } from "../../i18n/messages";
+import { useLanguage } from "../../i18n/language";
 import React from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { useAccent } from "../../contexts/ThemeContext";
-import { PRIVACY_INTRO, PRIVACY_SECTIONS, PRIVACY_UPDATED } from "../../helpers/privacyPolicy";
+import { getPrivacyPolicy } from "../../helpers/privacyPolicy";
 import { privacyPolicyUrl } from "../../helpers/support";
 
 const PrivacyScreen: React.FC = () => {
-  const t = useTranslation();
+  const { language } = useLanguage();
+  const policy = getPrivacyPolicy(language);
   const { accent } = useAccent();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{t("Polityka prywatności")}</Text>
-      <Text style={styles.updated}>Aktualizacja: {PRIVACY_UPDATED}</Text>
-      <Text style={styles.body}>{PRIVACY_INTRO}</Text>
-      {PRIVACY_SECTIONS.map((section) => (
+      <Text style={styles.title}>{policy.title}</Text>
+      <Text style={styles.updated}>{policy.updatedLabel}: {policy.updatedAt}</Text>
+      <Text style={styles.body}>{policy.intro}</Text>
+      {policy.sections.map((section) => (
         <View key={section.title} style={styles.block}>
           <Text style={styles.heading}>{section.title}</Text>
           {section.paragraphs.map((paragraph) => (
@@ -25,8 +26,8 @@ const PrivacyScreen: React.FC = () => {
           ))}
         </View>
       ))}
-      <Pressable onPress={() => void Linking.openURL(privacyPolicyUrl())}>
-        <Text style={[styles.link, { color: accent }]}>Otwórz wersję WWW</Text>
+      <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(privacyPolicyUrl(language))}>
+        <Text style={[styles.link, { color: accent }]}>{policy.webLabel}</Text>
       </Pressable>
     </ScrollView>
   );

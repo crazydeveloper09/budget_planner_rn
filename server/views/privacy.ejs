@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="<%= language %>">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#702963" />
-    <meta name="description" content="Polityka prywatności aplikacji <%= appName %>." />
-    <title>Polityka prywatności · <%= appName %></title>
+    <meta name="description" content="<%= intro %>" />
+    <title><%= title %> · <%= appName %></title>
     <link rel="icon" href="/icon.png" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -64,6 +64,24 @@
         border-radius: 999px;
         background: rgba(255, 255, 255, 0.14);
         font-size: 13px;
+      }
+      .languages {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px 12px;
+        margin: 4px auto 0;
+        max-width: 560px;
+      }
+      .languages a {
+        color: #fff;
+        padding: 6px 4px;
+        text-underline-offset: 3px;
+        font-size: 13px;
+      }
+      .languages a[aria-current="page"] {
+        font-weight: 700;
+        text-decoration-thickness: 2px;
       }
       .wrap {
         max-width: 760px;
@@ -142,13 +160,18 @@
   <body>
     <header class="hero">
       <img class="mark" src="/icon.png" alt="" />
-      <h1>Polityka prywatności</h1>
-      <p class="meta">Aktualizacja: <%= updatedAt %></p>
+      <h1><%= title %></h1>
+      <p class="meta"><%= updatedLabel %>: <%= updatedAt %></p>
+      <nav class="languages" aria-label="<%= languageLabel %>">
+        <% languages.forEach(function ({ code, name }) { %>
+          <a href="?lang=<%= code %>" lang="<%= code %>" hreflang="<%= code %>" <% if (code === language) { %>aria-current="page"<% } %>><%= name %></a>
+        <% }); %>
+      </nav>
     </header>
     <div class="wrap">
       <!--email_off-->
       <p class="intro"><%= intro %></p>
-      <nav class="toc" aria-label="Spis treści">
+      <nav class="toc" aria-label="<%= contentsLabel %>">
         <% sections.forEach(function (section, index) { %>
           <a href="#s<%= index + 1 %>"><%= section.title %></a>
         <% }); %>
@@ -157,18 +180,14 @@
         <article class="card" id="s<%= index + 1 %>">
           <h2><%= section.title %></h2>
           <% section.paragraphs.forEach(function (paragraph) { %>
-            <% if (paragraph.indexOf(email) !== -1) { %>
-              <p><%- paragraph.split(email).join('<a href="mailto:' + email + '">' + email + "</a>") %></p>
-            <% } else { %>
-              <p><%= paragraph %></p>
-            <% } %>
+            <p><% paragraph.split(email).forEach(function (part, index) { %><% if (index > 0) { %><a href="mailto:<%= email %>"><%= email %></a><% } %><%= part %><% }); %></p>
           <% }); %>
         </article>
       <% }); %>
       <footer class="foot">
-        <p class="credit">Kontakt</p>
+        <p class="credit"><%= contactLabel %></p>
         <a class="mail" href="mailto:<%= email %>"><%= email %></a>
-        <p class="credit">Stworzone z ❤️ przez Maciej Solutions</p>
+        <p class="credit"><%= credit %></p>
       </footer>
       <!--/email_off-->
     </div>

@@ -1,0 +1,657 @@
+{
+  "updatedOn": "2026-11-01",
+  "email": "budget.planner@maciejsolutions.pl",
+  "translations": {
+    "pl": {
+      "name": "Polski",
+      "locale": "pl-PL",
+      "title": "Polityka prywatności",
+      "updatedLabel": "Aktualizacja",
+      "webLabel": "Otwórz wersję WWW",
+      "contentsLabel": "Spis treści",
+      "languageLabel": "Język",
+      "contactLabel": "Kontakt",
+      "credit": "Stworzone z ❤️ przez Maciej Solutions",
+      "intro": "Niniejsza polityka wyjaśnia, jakie dane przetwarza aplikacja Budget Planner, w jakim celu i na jakiej podstawie — zarówno na telefonie, jak i w opcjonalnej chmurze.",
+      "sections": [
+        {
+          "title": "1. Administrator",
+          "paragraphs": [
+            "Administratorem danych jest Maciej Solutions, Obrońców Pokoju 30B/30, 67-200 Głogów.",
+            "Kontakt: budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "2. Co robi aplikacja",
+          "paragraphs": [
+            "Budget Planner to planer budżetu (konto osobiste, rodzinne lub firmowe). Dane finansowe zapisujesz przede wszystkim lokalnie na urządzeniu (SQLite).",
+            "Konto w chmurze jest opcjonalne. Służy do logowania, kopii zapasowej i — w budżecie rodzinnym oraz firmowym — zaproszeń oraz czatu."
+          ]
+        },
+        {
+          "title": "3. Dane na urządzeniu",
+          "paragraphs": [
+            "Na telefonie mogą być m.in.: nazwa profilu, typ konta, członkowie, transakcje, paragony (zdjęcia), cele, czat, stan portfela i ustawienia (np. kolor, limit dzienny).",
+            "Te dane nie wychodzą z urządzenia, dopóki nie zalogujesz się do chmury albo nie wyślesz paragonów na serwer."
+          ]
+        },
+        {
+          "title": "4. Konto i chmura",
+          "paragraphs": [
+            "Przy rejestracji przetwarzamy login, skrót hasła, ewentualny kod 2FA (TOTP) oraz metadane gospodarstwa (np. nazwa konta, role).",
+            "Treść budżetu (wpisy, kwoty, nazwy, czat) jest szyfrowana na urządzeniu (E2E, AES-256-GCM). Serwer przechowuje szyfrogram — bez odczytu kwot i nazw wpisów.",
+            "Paragony mogą być wysyłane jako osobne, zaszyfrowane pliki powiązane z Twoim kontem."
+          ]
+        },
+        {
+          "title": "5. Powiadomienia",
+          "paragraphs": [
+            "Jeśli włączysz powiadomienia, aplikacja może zapisać token push (Expo / FCM), żeby dostarczać np. wiadomości z czatu. Token nie jest używany do marketingu."
+          ]
+        },
+        {
+          "title": "6. Podstawy i cele",
+          "paragraphs": [
+            "Świadczenie usługi (art. 6 ust. 1 lit. b RODO) — prowadzenie budżetu, konto, synchronizacja, zaproszenia.",
+            "Uzasadniony interes (art. 6 ust. 1 lit. f RODO) — bezpieczeństwo (2FA, sesje), diagnostyka awarii, odpowiedź na zgłoszenia.",
+            "Zgoda (art. 6 ust. 1 lit. a RODO) — tam, gdzie system wymaga zgody, np. aparat, galeria albo powiadomienia."
+          ]
+        },
+        {
+          "title": "7. Udostępnianie",
+          "paragraphs": [
+            "Nie sprzedajemy danych. Korzystamy z infrastruktury potrzebnej do działania (hosting API i bazy, dostawa powiadomień). Dostawcy przetwarzają dane wyłącznie na nasze zlecenie.",
+            "W budżecie rodzinnym lub firmowym inni zaproszeni członkowie widzą wspólny, odszyfrowany budżet na swoich urządzeniach — to cel tej funkcji."
+          ]
+        },
+        {
+          "title": "8. Czas przechowywania",
+          "paragraphs": [
+            "Dane lokalne zostają do usunięcia aplikacji albo wyczyszczenia danych urządzenia.",
+            "Konto w chmurze i kopia budżetu trwają, dopóki konto istnieje. Po usunięciu konta dane serwerowe usuwamy w zakresie, w jakim nie wymagają tego obowiązki prawne (np. logi bezpieczeństwa przez krótki czas)."
+          ]
+        },
+        {
+          "title": "9. Twoje prawa",
+          "paragraphs": [
+            "Przysługuje Ci dostęp, sprostowanie, usunięcie, ograniczenie, przeniesienie oraz sprzeciw — w zakresie wynikającym z RODO.",
+            "Możesz też wnieść skargę do Prezesa Urzędu Ochrony Danych Osobowych (UODO).",
+            "W sprawach konta napisz na budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "10. Młodzi użytkownicy",
+          "paragraphs": [
+            "Budget Planner jest też dla osób poniżej 16. roku życia — nastolatki też mogą chcieć oszczędzać i pilnować wydatków.",
+            "Korzystanie lokalne (bez konta w chmurze) zostaje na telefonie. Konto w chmurze osobom poniżej 16 lat zalecamy za zgodą rodzica albo opiekuna.",
+            "Nie profilujemy młodych użytkowników w celach marketingowych."
+          ]
+        },
+        {
+          "title": "11. Kontakt",
+          "paragraphs": [
+            "budget.planner@maciejsolutions.pl"
+          ]
+        }
+      ]
+    },
+    "en": {
+      "name": "English",
+      "locale": "en-GB",
+      "title": "Privacy policy",
+      "updatedLabel": "Last updated",
+      "webLabel": "Open web version",
+      "contentsLabel": "Contents",
+      "languageLabel": "Language",
+      "contactLabel": "Contact",
+      "credit": "Made with ❤️ by Maciej Solutions",
+      "intro": "This policy explains what data Budget Planner processes, for what purposes and on what basis, both on your phone and in the optional cloud service.",
+      "sections": [
+        {
+          "title": "1. Data controller",
+          "paragraphs": [
+            "The data controller is Maciej Solutions, Obrońców Pokoju 30B/30, 67-200 Głogów.",
+            "Contact: budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "2. What the app does",
+          "paragraphs": [
+            "Budget Planner helps you manage a personal, family or business budget. You store financial data primarily on your device (SQLite).",
+            "A cloud account is optional. It provides sign-in, backups and, for family and business budgets, invitations and chat."
+          ]
+        },
+        {
+          "title": "3. Data on your device",
+          "paragraphs": [
+            "Your phone may store your profile name, account type, members, transactions, receipt photos, goals, chat, wallet balance and settings such as colour and daily limit.",
+            "This data stays on your device unless you sign in to the cloud or upload receipts to the server."
+          ]
+        },
+        {
+          "title": "4. Account and cloud",
+          "paragraphs": [
+            "When you register, we process your username, password hash, any two-factor authentication code (TOTP) and household metadata such as the account name and roles.",
+            "Budget content, including entries, amounts, names and chat, is encrypted on your device using end-to-end encryption (E2E, AES-256-GCM). The server stores ciphertext without reading amounts or entry names.",
+            "Receipts may be uploaded as separate encrypted files linked to your account."
+          ]
+        },
+        {
+          "title": "5. Notifications",
+          "paragraphs": [
+            "If you enable notifications, the app may store a push token (Expo / FCM) to deliver notifications such as chat messages. The token is never used for marketing."
+          ]
+        },
+        {
+          "title": "6. Legal bases and purposes",
+          "paragraphs": [
+            "Provision of the service (Article 6(1)(b) GDPR) covers budgeting, accounts, synchronisation and invitations.",
+            "Legitimate interests (Article 6(1)(f) GDPR) cover security (two-factor authentication and sessions), diagnosing failures and responding to support requests.",
+            "Consent (Article 6(1)(a) GDPR) applies where the system requires permission, such as for the camera, photo gallery or notifications."
+          ]
+        },
+        {
+          "title": "7. Data sharing",
+          "paragraphs": [
+            "We do not sell data. We use infrastructure needed to run the service, including API and database hosting and notification delivery. Providers process data solely on our instructions.",
+            "In a family or business budget, other invited members can see the shared, decrypted budget on their devices. This is the purpose of this feature."
+          ]
+        },
+        {
+          "title": "8. Retention",
+          "paragraphs": [
+            "Local data is kept until you uninstall the app or clear its data on your device.",
+            "The cloud account and budget backup are retained for as long as the account exists. After account deletion, we delete server data unless we are legally required to retain it. For example, security logs may be kept for a short period."
+          ]
+        },
+        {
+          "title": "9. Your rights",
+          "paragraphs": [
+            "Under the GDPR, you have rights of access, rectification, erasure, restriction, data portability and objection to the extent provided by the regulation.",
+            "You may also lodge a complaint with the President of Poland’s Personal Data Protection Office (UODO).",
+            "For account matters, email budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "10. Young users",
+          "paragraphs": [
+            "Budget Planner is also for people under 16. Teenagers may want to save and track their spending, too.",
+            "Local use without a cloud account stays on your phone. We recommend that users under 16 create a cloud account with the consent of a parent or guardian.",
+            "We do not profile young users for marketing purposes."
+          ]
+        },
+        {
+          "title": "11. Contact",
+          "paragraphs": [
+            "budget.planner@maciejsolutions.pl"
+          ]
+        }
+      ]
+    },
+    "de": {
+      "name": "Deutsch",
+      "locale": "de-DE",
+      "title": "Datenschutzerklärung",
+      "updatedLabel": "Stand",
+      "webLabel": "Webversion öffnen",
+      "contentsLabel": "Inhaltsverzeichnis",
+      "languageLabel": "Sprache",
+      "contactLabel": "Kontakt",
+      "credit": "Mit ❤️ erstellt von Maciej Solutions",
+      "intro": "Diese Erklärung erläutert, welche Daten Budget Planner zu welchen Zwecken und auf welcher Grundlage verarbeitet, sowohl auf deinem Telefon als auch im optionalen Cloud-Dienst.",
+      "sections": [
+        {
+          "title": "1. Verantwortlicher",
+          "paragraphs": [
+            "Verantwortlicher für die Datenverarbeitung ist Maciej Solutions, Obrońców Pokoju 30B/30, 67-200 Głogów.",
+            "Kontakt: budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "2. Funktionen der App",
+          "paragraphs": [
+            "Mit Budget Planner verwaltest du dein Privat-, Familien- oder Geschäftsbudget. Finanzdaten speicherst du hauptsächlich lokal auf deinem Gerät (SQLite).",
+            "Ein Cloud-Konto ist optional. Es ermöglicht die Anmeldung, Datensicherungen sowie bei Familien- und Geschäftsbudgets Einladungen und Chat."
+          ]
+        },
+        {
+          "title": "3. Daten auf deinem Gerät",
+          "paragraphs": [
+            "Auf deinem Telefon können unter anderem Profilname, Kontotyp, Mitglieder, Transaktionen, Belegfotos, Ziele, Chat, Guthaben und Einstellungen wie Farbe und Tageslimit gespeichert sein.",
+            "Diese Daten bleiben auf deinem Gerät, solange du dich nicht in der Cloud anmeldest oder Belege auf den Server hochlädst."
+          ]
+        },
+        {
+          "title": "4. Konto und Cloud",
+          "paragraphs": [
+            "Bei der Registrierung verarbeiten wir deinen Benutzernamen, den Passwort-Hash, gegebenenfalls den Zwei-Faktor-Code (TOTP) und Metadaten der Budgetgruppe wie Kontoname und Rollen.",
+            "Budgetinhalte, darunter Einträge, Beträge, Namen und Chat, werden auf deinem Gerät Ende-zu-Ende verschlüsselt (E2E, AES-256-GCM). Der Server speichert den verschlüsselten Inhalt, ohne Beträge oder Namen von Einträgen zu lesen.",
+            "Belege können als separate verschlüsselte Dateien hochgeladen und deinem Konto zugeordnet werden."
+          ]
+        },
+        {
+          "title": "5. Benachrichtigungen",
+          "paragraphs": [
+            "Wenn du Benachrichtigungen aktivierst, kann die App einen Push-Token (Expo / FCM) speichern, um dich beispielsweise über Chatnachrichten zu informieren. Der Token wird nicht für Marketing verwendet."
+          ]
+        },
+        {
+          "title": "6. Rechtsgrundlagen und Zwecke",
+          "paragraphs": [
+            "Die Bereitstellung des Dienstes (Art. 6 Abs. 1 lit. b DSGVO) umfasst Budgetführung, Konto, Synchronisierung und Einladungen.",
+            "Berechtigte Interessen (Art. 6 Abs. 1 lit. f DSGVO) umfassen Sicherheit (Zwei-Faktor-Authentifizierung und Sitzungen), Fehlerdiagnose und die Beantwortung von Anfragen.",
+            "Eine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) gilt, wenn das System eine Berechtigung verlangt, etwa für Kamera, Fotogalerie oder Benachrichtigungen."
+          ]
+        },
+        {
+          "title": "7. Weitergabe von Daten",
+          "paragraphs": [
+            "Wir verkaufen keine Daten. Wir nutzen die für den Betrieb erforderliche Infrastruktur, etwa API- und Datenbankhosting sowie die Zustellung von Benachrichtigungen. Die Anbieter verarbeiten Daten ausschließlich in unserem Auftrag.",
+            "Bei Familien- oder Geschäftsbudgets sehen andere eingeladene Mitglieder das gemeinsame, entschlüsselte Budget auf ihren Geräten. Das ist der Zweck dieser Funktion."
+          ]
+        },
+        {
+          "title": "8. Speicherdauer",
+          "paragraphs": [
+            "Lokale Daten bleiben gespeichert, bis du die App deinstallierst oder ihre Daten auf dem Gerät löschst.",
+            "Das Cloud-Konto und die Budgetsicherung bleiben bestehen, solange das Konto existiert. Nach der Kontolöschung löschen wir die Serverdaten, soweit keine gesetzlichen Aufbewahrungspflichten bestehen. Sicherheitsprotokolle können beispielsweise für kurze Zeit aufbewahrt werden."
+          ]
+        },
+        {
+          "title": "9. Deine Rechte",
+          "paragraphs": [
+            "Dir stehen nach Maßgabe der DSGVO die Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch zu.",
+            "Du kannst auch beim Präsidenten der polnischen Datenschutzbehörde (UODO) Beschwerde einlegen.",
+            "Bei Fragen zu deinem Konto erreichst du uns unter budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "10. Junge Nutzerinnen und Nutzer",
+          "paragraphs": [
+            "Budget Planner richtet sich auch an Personen unter 16 Jahren. Auch Jugendliche möchten möglicherweise sparen und ihre Ausgaben im Blick behalten.",
+            "Bei lokaler Nutzung ohne Cloud-Konto bleiben die Daten auf deinem Telefon. Personen unter 16 Jahren empfehlen wir, ein Cloud-Konto mit Zustimmung eines Elternteils oder einer erziehungsberechtigten Person zu erstellen.",
+            "Wir nehmen kein Profiling junger Nutzerinnen und Nutzer zu Marketingzwecken vor."
+          ]
+        },
+        {
+          "title": "11. Kontakt",
+          "paragraphs": [
+            "budget.planner@maciejsolutions.pl"
+          ]
+        }
+      ]
+    },
+    "fr": {
+      "name": "Français",
+      "locale": "fr-FR",
+      "title": "Politique de confidentialité",
+      "updatedLabel": "Dernière mise à jour",
+      "webLabel": "Ouvrir la version Web",
+      "contentsLabel": "Sommaire",
+      "languageLabel": "Langue",
+      "contactLabel": "Contact",
+      "credit": "Créé avec ❤️ par Maciej Solutions",
+      "intro": "Cette politique explique quelles données Budget Planner traite, à quelles fins et sur quel fondement, sur votre téléphone comme dans le service cloud facultatif.",
+      "sections": [
+        {
+          "title": "1. Responsable du traitement",
+          "paragraphs": [
+            "Le responsable du traitement est Maciej Solutions, Obrońców Pokoju 30B/30, 67-200 Głogów.",
+            "Contact : budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "2. Fonctionnement de l’application",
+          "paragraphs": [
+            "Budget Planner permet de gérer un budget personnel, familial ou professionnel. Vous enregistrez vos données financières principalement sur votre appareil (SQLite).",
+            "Le compte cloud est facultatif. Il permet de se connecter, de sauvegarder les données et, pour les budgets familiaux et professionnels, de gérer les invitations et de discuter."
+          ]
+        },
+        {
+          "title": "3. Données sur votre appareil",
+          "paragraphs": [
+            "Le téléphone peut notamment contenir le nom du profil, le type de compte, les membres, les transactions, les photos des reçus, les objectifs, les discussions, le solde du portefeuille et les paramètres, comme la couleur et la limite quotidienne.",
+            "Ces données restent sur votre appareil tant que vous ne vous connectez pas au cloud ou que vous n’envoyez pas de reçus au serveur."
+          ]
+        },
+        {
+          "title": "4. Compte et cloud",
+          "paragraphs": [
+            "Lors de l’inscription, nous traitons votre identifiant, le condensat de votre mot de passe, le code d’authentification à deux facteurs (TOTP) le cas échéant et les métadonnées du groupe budgétaire, comme le nom du compte et les rôles.",
+            "Le contenu du budget, notamment les opérations, les montants, les noms et les discussions, est chiffré de bout en bout sur votre appareil (E2E, AES-256-GCM). Le serveur conserve les données chiffrées sans lire les montants ni les noms des opérations.",
+            "Les reçus peuvent être envoyés sous forme de fichiers chiffrés distincts, associés à votre compte."
+          ]
+        },
+        {
+          "title": "5. Notifications",
+          "paragraphs": [
+            "Si vous activez les notifications, l’application peut conserver un jeton push (Expo / FCM), par exemple pour vous signaler des messages. Ce jeton n’est pas utilisé à des fins de marketing."
+          ]
+        },
+        {
+          "title": "6. Bases juridiques et finalités",
+          "paragraphs": [
+            "La fourniture du service (article 6, paragraphe 1, point b) du RGPD) couvre la gestion du budget, le compte, la synchronisation et les invitations.",
+            "Les intérêts légitimes (article 6, paragraphe 1, point f) du RGPD) couvrent la sécurité (authentification à deux facteurs et sessions), le diagnostic des pannes et les réponses aux demandes d’assistance.",
+            "Le consentement (article 6, paragraphe 1, point a) du RGPD) s’applique lorsque le système exige une autorisation, par exemple pour l’appareil photo, la galerie ou les notifications."
+          ]
+        },
+        {
+          "title": "7. Partage des données",
+          "paragraphs": [
+            "Nous ne vendons pas de données. Nous utilisons l’infrastructure nécessaire au service, notamment l’hébergement de l’API et de la base de données et l’envoi des notifications. Les prestataires traitent les données uniquement pour notre compte.",
+            "Dans un budget familial ou professionnel, les autres membres invités voient le budget commun déchiffré sur leurs appareils. C’est le but de cette fonctionnalité."
+          ]
+        },
+        {
+          "title": "8. Durée de conservation",
+          "paragraphs": [
+            "Les données locales sont conservées jusqu’à la désinstallation de l’application ou à l’effacement de ses données sur votre appareil.",
+            "Le compte cloud et la sauvegarde du budget sont conservés tant que le compte existe. Après la suppression du compte, nous effaçons les données du serveur sauf obligation légale de conservation. Les journaux de sécurité peuvent, par exemple, être conservés pendant une courte période."
+          ]
+        },
+        {
+          "title": "9. Vos droits",
+          "paragraphs": [
+            "Dans les conditions prévues par le RGPD, vous disposez des droits d’accès, de rectification, d’effacement, de limitation du traitement, de portabilité des données et d’opposition.",
+            "Vous pouvez également déposer une réclamation auprès du président de l’autorité polonaise de protection des données personnelles (UODO).",
+            "Pour toute question concernant votre compte, écrivez à budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "10. Jeunes utilisateurs",
+          "paragraphs": [
+            "Budget Planner s’adresse aussi aux moins de 16 ans. Les adolescents peuvent eux aussi vouloir épargner et suivre leurs dépenses.",
+            "Lorsque vous utilisez l’application localement sans compte cloud, les données restent sur votre téléphone. Nous recommandons aux moins de 16 ans de créer un compte cloud avec l’accord d’un parent ou d’un tuteur.",
+            "Nous ne profilons pas les jeunes utilisateurs à des fins de marketing."
+          ]
+        },
+        {
+          "title": "11. Contact",
+          "paragraphs": [
+            "budget.planner@maciejsolutions.pl"
+          ]
+        }
+      ]
+    },
+    "it": {
+      "name": "Italiano",
+      "locale": "it-IT",
+      "title": "Informativa sulla privacy",
+      "updatedLabel": "Ultimo aggiornamento",
+      "webLabel": "Apri la versione web",
+      "contentsLabel": "Indice",
+      "languageLabel": "Lingua",
+      "contactLabel": "Contatti",
+      "credit": "Creato con ❤️ da Maciej Solutions",
+      "intro": "Questa informativa spiega quali dati tratta Budget Planner, per quali finalità e su quale base, sia sul telefono sia nel servizio cloud facoltativo.",
+      "sections": [
+        {
+          "title": "1. Titolare del trattamento",
+          "paragraphs": [
+            "Il titolare del trattamento è Maciej Solutions, Obrońców Pokoju 30B/30, 67-200 Głogów.",
+            "Contatto: budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "2. Funzioni dell’app",
+          "paragraphs": [
+            "Budget Planner consente di gestire un budget personale, familiare o aziendale. I dati finanziari vengono salvati principalmente in locale sul dispositivo (SQLite).",
+            "L’account cloud è facoltativo. Serve per accedere, eseguire il backup e, nei budget familiari e aziendali, gestire gli inviti e usare la chat."
+          ]
+        },
+        {
+          "title": "3. Dati sul dispositivo",
+          "paragraphs": [
+            "Sul telefono possono essere salvati il nome del profilo, il tipo di account, i membri, le transazioni, le foto delle ricevute, gli obiettivi, la chat, il saldo del portafoglio e le impostazioni, come il colore e il limite giornaliero.",
+            "Questi dati restano sul dispositivo finché non accedi al cloud o carichi ricevute sul server."
+          ]
+        },
+        {
+          "title": "4. Account e cloud",
+          "paragraphs": [
+            "Al momento della registrazione trattiamo il nome utente, l’hash della password, l’eventuale codice di autenticazione a due fattori (TOTP) e i metadati del gruppo di budget, come il nome dell’account e i ruoli.",
+            "Il contenuto del budget, comprese operazioni, importi, nomi e chat, viene cifrato sul dispositivo con crittografia end-to-end (E2E, AES-256-GCM). Il server conserva i dati cifrati senza leggere gli importi o i nomi delle operazioni.",
+            "Le ricevute possono essere caricate come file cifrati separati associati al tuo account."
+          ]
+        },
+        {
+          "title": "5. Notifiche",
+          "paragraphs": [
+            "Se attivi le notifiche, l’app può memorizzare un token push (Expo / FCM), ad esempio per recapitarne una quando arriva un messaggio in chat. Il token non viene usato per il marketing."
+          ]
+        },
+        {
+          "title": "6. Basi giuridiche e finalità",
+          "paragraphs": [
+            "La fornitura del servizio (art. 6, par. 1, lett. b) del GDPR) comprende la gestione del budget, l’account, la sincronizzazione e gli inviti.",
+            "Il legittimo interesse (art. 6, par. 1, lett. f) del GDPR) riguarda la sicurezza (autenticazione a due fattori e sessioni), la diagnosi dei guasti e le risposte alle richieste di assistenza.",
+            "Il consenso (art. 6, par. 1, lett. a) del GDPR) si applica quando il sistema richiede un’autorizzazione, ad esempio per la fotocamera, la galleria o le notifiche."
+          ]
+        },
+        {
+          "title": "7. Condivisione dei dati",
+          "paragraphs": [
+            "Non vendiamo i dati. Utilizziamo l’infrastruttura necessaria al servizio, come l’hosting dell’API e del database e l’invio delle notifiche. I fornitori trattano i dati esclusivamente per nostro conto.",
+            "In un budget familiare o aziendale, gli altri membri invitati vedono il budget condiviso decifrato sui propri dispositivi. Questa è la finalità della funzione."
+          ]
+        },
+        {
+          "title": "8. Periodo di conservazione",
+          "paragraphs": [
+            "I dati locali vengono conservati finché non disinstalli l’app o cancelli i suoi dati dal dispositivo.",
+            "L’account cloud e il backup del budget vengono conservati finché l’account esiste. Dopo l’eliminazione dell’account, cancelliamo i dati sul server salvo obblighi di conservazione previsti dalla legge. Ad esempio, i registri di sicurezza possono essere conservati per un breve periodo."
+          ]
+        },
+        {
+          "title": "9. I tuoi diritti",
+          "paragraphs": [
+            "Nei limiti previsti dal GDPR hai diritto di accesso, rettifica, cancellazione, limitazione del trattamento, portabilità dei dati e opposizione.",
+            "Puoi anche presentare un reclamo al presidente dell’Autorità polacca per la protezione dei dati personali (UODO).",
+            "Per questioni relative al tuo account scrivi a budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "10. Utenti più giovani",
+          "paragraphs": [
+            "Budget Planner è rivolto anche a chi ha meno di 16 anni. Anche gli adolescenti possono voler risparmiare e tenere sotto controllo le spese.",
+            "Con l’uso locale senza un account cloud, i dati rimangono sul telefono. Ai minori di 16 anni consigliamo di creare un account cloud con il consenso di un genitore o tutore.",
+            "Non profiliamo gli utenti più giovani per finalità di marketing."
+          ]
+        },
+        {
+          "title": "11. Contatti",
+          "paragraphs": [
+            "budget.planner@maciejsolutions.pl"
+          ]
+        }
+      ]
+    },
+    "es": {
+      "name": "Español",
+      "locale": "es-ES",
+      "title": "Política de privacidad",
+      "updatedLabel": "Última actualización",
+      "webLabel": "Abrir versión web",
+      "contentsLabel": "Índice",
+      "languageLabel": "Idioma",
+      "contactLabel": "Contacto",
+      "credit": "Creado con ❤️ por Maciej Solutions",
+      "intro": "Esta política explica qué datos trata Budget Planner, con qué fines y sobre qué base, tanto en tu teléfono como en el servicio opcional en la nube.",
+      "sections": [
+        {
+          "title": "1. Responsable del tratamiento",
+          "paragraphs": [
+            "El responsable del tratamiento es Maciej Solutions, Obrońców Pokoju 30B/30, 67-200 Głogów.",
+            "Contacto: budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "2. Qué hace la aplicación",
+          "paragraphs": [
+            "Budget Planner te ayuda a gestionar un presupuesto personal, familiar o empresarial. Los datos financieros se guardan principalmente en el dispositivo (SQLite).",
+            "La cuenta en la nube es opcional. Sirve para iniciar sesión, hacer copias de seguridad y, en los presupuestos familiares y empresariales, gestionar invitaciones y usar el chat."
+          ]
+        },
+        {
+          "title": "3. Datos en el dispositivo",
+          "paragraphs": [
+            "En tu teléfono pueden guardarse, entre otros, el nombre del perfil, el tipo de cuenta, los miembros, las transacciones, las fotos de los recibos, los objetivos, el chat, el saldo de la cartera y ajustes como el color o el límite diario.",
+            "Estos datos permanecen en tu dispositivo hasta que inicias sesión en la nube o subes recibos al servidor."
+          ]
+        },
+        {
+          "title": "4. Cuenta y nube",
+          "paragraphs": [
+            "Al registrarte, tratamos el nombre de usuario, el hash de la contraseña, el código de autenticación de dos factores (TOTP), si procede, y metadatos del grupo del presupuesto, como el nombre de la cuenta y los roles.",
+            "El contenido del presupuesto, incluidas las operaciones, los importes, los nombres y el chat, se cifra de extremo a extremo en tu dispositivo (E2E, AES-256-GCM). El servidor almacena el contenido cifrado sin leer los importes ni los nombres de las operaciones.",
+            "Los recibos se pueden subir como archivos cifrados independientes asociados a tu cuenta."
+          ]
+        },
+        {
+          "title": "5. Notificaciones",
+          "paragraphs": [
+            "Si activas las notificaciones, la aplicación puede guardar un token push (Expo / FCM) para avisarte, por ejemplo, de que llegó un mensaje al chat. El token no se utiliza con fines de marketing."
+          ]
+        },
+        {
+          "title": "6. Bases jurídicas y finalidades",
+          "paragraphs": [
+            "La prestación del servicio (art. 6.1.b del RGPD) comprende la gestión del presupuesto, la cuenta, la sincronización y las invitaciones.",
+            "El interés legítimo (art. 6.1.f del RGPD) comprende la seguridad (autenticación de dos factores y sesiones), el diagnóstico de fallos y la respuesta a consultas de asistencia.",
+            "El consentimiento (art. 6.1.a del RGPD) se aplica cuando el sistema requiere permiso, por ejemplo para la cámara, la galería o las notificaciones."
+          ]
+        },
+        {
+          "title": "7. Cesión de datos",
+          "paragraphs": [
+            "No vendemos datos. Usamos la infraestructura necesaria para el servicio, como el alojamiento de la API y la base de datos y la entrega de notificaciones. Los proveedores tratan los datos únicamente por nuestra cuenta.",
+            "En un presupuesto familiar o empresarial, los demás miembros invitados pueden ver el presupuesto compartido descifrado en sus dispositivos. Esta es la finalidad de la función."
+          ]
+        },
+        {
+          "title": "8. Plazo de conservación",
+          "paragraphs": [
+            "Los datos locales se conservan hasta que desinstalas la aplicación o borras sus datos del dispositivo.",
+            "La cuenta en la nube y la copia de seguridad del presupuesto se conservan mientras exista la cuenta. Tras eliminarla, borramos los datos del servidor salvo cuando haya obligaciones legales de conservación. Por ejemplo, los registros de seguridad pueden conservarse durante un breve periodo."
+          ]
+        },
+        {
+          "title": "9. Tus derechos",
+          "paragraphs": [
+            "En los términos del RGPD, tienes derecho de acceso, rectificación, supresión, limitación del tratamiento, portabilidad y oposición.",
+            "También puedes presentar una reclamación ante el presidente de la Oficina de Protección de Datos Personales de Polonia (UODO).",
+            "Para consultas sobre tu cuenta, escribe a budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "10. Usuarios jóvenes",
+          "paragraphs": [
+            "Budget Planner también está pensado para menores de 16 años. Los adolescentes también pueden querer ahorrar y controlar sus gastos.",
+            "Cuando utilizas la aplicación en modo local sin cuenta en la nube, los datos permanecen en tu teléfono. Recomendamos a los menores de 16 años crear una cuenta en la nube con el consentimiento de un padre, una madre o un tutor.",
+            "No elaboramos perfiles de usuarios jóvenes con fines de marketing."
+          ]
+        },
+        {
+          "title": "11. Contacto",
+          "paragraphs": [
+            "budget.planner@maciejsolutions.pl"
+          ]
+        }
+      ]
+    },
+    "sq": {
+      "name": "Shqip",
+      "locale": "sq-AL",
+      "title": "Politika e privatësisë",
+      "updatedLabel": "Përditësimi i fundit",
+      "webLabel": "Hap versionin në web",
+      "contentsLabel": "Përmbajtja",
+      "languageLabel": "Gjuha",
+      "contactLabel": "Kontakti",
+      "credit": "Krijuar me ❤️ nga Maciej Solutions",
+      "intro": "Kjo politikë shpjegon se cilat të dhëna përpunon aplikacioni Budget Planner, për çfarë qëllimi dhe mbi çfarë baze, si në telefon, ashtu edhe në shërbimin opsional në re.",
+      "sections": [
+        {
+          "title": "1. Kontrolluesi i të dhënave",
+          "paragraphs": [
+            "Kontrolluesi i të dhënave është Maciej Solutions, Obrońców Pokoju 30B/30, 67-200 Głogów.",
+            "Kontakt: budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "2. Çfarë bën aplikacioni",
+          "paragraphs": [
+            "Budget Planner të ndihmon të menaxhosh buxhetin personal, familjar ose të biznesit. Të dhënat financiare i ruan kryesisht në pajisjen tënde (SQLite).",
+            "Llogaria në re është opsionale. Përdoret për hyrje, kopje rezervë dhe, për buxhetet familjare apo të biznesit, për ftesa dhe biseda."
+          ]
+        },
+        {
+          "title": "3. Të dhënat në pajisje",
+          "paragraphs": [
+            "Në telefon mund të ruhen emri i profilit, lloji i llogarisë, anëtarët, transaksionet, fotot e kuponëve, synimet, bisedat, gjendja e portofolit dhe cilësimet, si ngjyra dhe kufiri ditor.",
+            "Këto të dhëna qëndrojnë në pajisje derisa të hysh në llogarinë në re ose të ngarkosh kuponë në server."
+          ]
+        },
+        {
+          "title": "4. Llogaria dhe shërbimi në re",
+          "paragraphs": [
+            "Kur regjistrohesh, përpunojmë emrin e përdoruesit, hash-in e fjalëkalimit, kodin e autentikimit me dy faktorë (TOTP) kur përdoret, si dhe metatëdhënat e grupit të buxhetit, si emri i llogarisë dhe rolet.",
+            "Përmbajtja e buxhetit, përfshirë regjistrimet, shumat, emrat dhe bisedat, enkriptohet nga skaji në skaj në pajisjen tënde (E2E, AES-256-GCM). Serveri ruan përmbajtjen e enkriptuar pa lexuar shumat ose emrat e regjistrimeve.",
+            "Kuponët mund të ngarkohen si skedarë të veçantë të enkriptuar që lidhen me llogarinë tënde."
+          ]
+        },
+        {
+          "title": "5. Njoftimet",
+          "paragraphs": [
+            "Nëse aktivizon njoftimet, aplikacioni mund të ruajë një token push (Expo / FCM), për shembull për të dërguar njoftime për mesazhet në bisedë. Tokeni nuk përdoret për marketing."
+          ]
+        },
+        {
+          "title": "6. Bazat ligjore dhe qëllimet",
+          "paragraphs": [
+            "Ofrimi i shërbimit (neni 6, paragrafi 1, shkronja b, i GDPR-së) përfshin menaxhimin e buxhetit, llogarinë, sinkronizimin dhe ftesat.",
+            "Interesi legjitim (neni 6, paragrafi 1, shkronja f, i GDPR-së) përfshin sigurinë (autentikimin me dy faktorë dhe sesionet), diagnostikimin e problemeve dhe përgjigjet ndaj kërkesave për ndihmë.",
+            "Pëlqimi (neni 6, paragrafi 1, shkronja a, i GDPR-së) zbatohet kur sistemi kërkon leje, për shembull për kamerën, galerinë ose njoftimet."
+          ]
+        },
+        {
+          "title": "7. Ndarja e të dhënave",
+          "paragraphs": [
+            "Nuk i shesim të dhënat. Përdorim infrastrukturën e nevojshme për shërbimin, si pritja e API-së dhe e bazës së të dhënave dhe dërgimi i njoftimeve. Ofruesit i përpunojnë të dhënat vetëm sipas udhëzimeve tona.",
+            "Në një buxhet familjar ose biznesi, anëtarët e tjerë të ftuar mund ta shohin buxhetin e përbashkët të dekriptuar në pajisjet e tyre. Ky është qëllimi i kësaj veçorie."
+          ]
+        },
+        {
+          "title": "8. Afati i ruajtjes",
+          "paragraphs": [
+            "Të dhënat lokale ruhen derisa të çinstalosh aplikacionin ose të fshish të dhënat e tij nga pajisja.",
+            "Llogaria në re dhe kopja rezervë e buxhetit ruhen për sa kohë që llogaria ekziston. Pas fshirjes së llogarisë, i fshijmë të dhënat në server përveç rasteve kur ligji kërkon ruajtjen e tyre. Për shembull, regjistrat e sigurisë mund të ruhen për një periudhë të shkurtër."
+          ]
+        },
+        {
+          "title": "9. Të drejtat e tua",
+          "paragraphs": [
+            "Sipas kushteve të GDPR-së, ke të drejtën e aksesit, korrigjimit, fshirjes, kufizimit të përpunimit, transportueshmërisë së të dhënave dhe kundërshtimit.",
+            "Mund të ankohesh edhe te kryetari i Zyrës së Mbrojtjes së të Dhënave Personale të Polonisë (UODO).",
+            "Për çështje që lidhen me llogarinë, shkruaj në budget.planner@maciejsolutions.pl."
+          ]
+        },
+        {
+          "title": "10. Përdoruesit e rinj",
+          "paragraphs": [
+            "Budget Planner është edhe për personat nën 16 vjeç. Edhe adoleshentët mund të duan të kursejnë dhe të ndjekin shpenzimet e tyre.",
+            "Kur e përdor aplikacionin lokalisht pa llogari në re, të dhënat mbeten në telefonin tënd. Personave nën 16 vjeç u rekomandojmë të krijojnë llogari në re me pëlqimin e prindit ose të kujdestarit.",
+            "Nuk i profilizojmë përdoruesit e rinj për qëllime marketingu."
+          ]
+        },
+        {
+          "title": "11. Kontakti",
+          "paragraphs": [
+            "budget.planner@maciejsolutions.pl"
+          ]
+        }
+      ]
+    }
+  }
+}
