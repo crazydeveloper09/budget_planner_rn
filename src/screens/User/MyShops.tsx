@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/messages";
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
@@ -10,6 +11,7 @@ import { useProfile } from "../../contexts/ProfileContext";
 import { addShop, readShops, Shop, shopGroups } from "../../helpers/shops";
 
 function ShopForm({ profileId }: { profileId: number }) {
+  const t = useTranslation();
   const navigation = useNavigation();
   const { accent, surfaces } = useAccent();
   const [infoOpen, setInfoOpen] = useState(false);
@@ -28,8 +30,8 @@ function ShopForm({ profileId }: { profileId: number }) {
     navigation.setOptions({
       headerRight: () => (
         <View style={styles.headerButtons}>
-          <IconButton icon="information-outline" iconColor="#fff" style={styles.infoButton} accessibilityLabel="Informacje o sklepach" onPress={() => setInfoOpen(true)} />
-          <IconButton icon="plus" iconColor="#fff" style={styles.headerAdd} accessibilityLabel="Dodaj sklep" disabled={!loaded} onPress={() => setOpen(true)} />
+          <IconButton icon="information-outline" iconColor="#fff" style={styles.infoButton} accessibilityLabel={t("Informacje o sklepach")} onPress={() => setInfoOpen(true)} />
+          <IconButton icon="plus" iconColor="#fff" style={styles.headerAdd} accessibilityLabel={t("Dodaj sklep")} disabled={!loaded} onPress={() => setOpen(true)} />
         </View>
       ),
     });
@@ -94,8 +96,8 @@ function ShopForm({ profileId }: { profileId: number }) {
             <View style={[styles.icon, { backgroundColor: surfaces.surfaceStrong }]}>
               <MaterialCommunityIcons name="store-outline" size={24} color={accent} />
             </View>
-            <Text style={styles.groupTitle}>Nie dodano jeszcze własnych sklepów</Text>
-            <Button textColor={accent} icon="plus" onPress={() => setOpen(true)}>Dodaj sklep</Button>
+            <Text style={styles.groupTitle}>{t("Nie dodano jeszcze własnych sklepów")}</Text>
+            <Button textColor={accent} icon="plus" onPress={() => setOpen(true)}>{t("Dodaj sklep")}</Button>
           </View>
         )}
         {groups.map(group => (
@@ -118,8 +120,8 @@ function ShopForm({ profileId }: { profileId: number }) {
         <View style={styles.overlay}>
           <View style={styles.dialog} accessibilityViewIsModal>
             <View style={styles.header}>
-              <Text variant="titleLarge" accessibilityRole="header" style={styles.dialogTitle}>O liście sklepów</Text>
-              <IconButton icon="close" accessibilityLabel="Zamknij informacje" onPress={closeInfo} />
+              <Text variant="titleLarge" accessibilityRole="header" style={styles.dialogTitle}>{t("O liście sklepów")}</Text>
+              <IconButton icon="close" accessibilityLabel={t("Zamknij informacje")} onPress={closeInfo} />
             </View>
             <ScrollView contentContainerStyle={styles.form}>
               <View style={[styles.infoCard, { backgroundColor: surfaces.surface }]}>
@@ -147,7 +149,7 @@ function ShopForm({ profileId }: { profileId: number }) {
                         color={accent}
                       />
                     </View>
-                    <Text accessibilityRole="header" style={styles.catalogTitle}>{group.category}</Text>
+                    <Text accessibilityRole="header" style={styles.catalogTitle}>{t(group.category)}</Text>
                   </View>
                   <View style={styles.shopTags}>
                     {group.names.map(name => (
@@ -169,17 +171,17 @@ function ShopForm({ profileId }: { profileId: number }) {
               <View style={[styles.icon, { backgroundColor: surfaces.surfaceStrong }]}>
                 <MaterialCommunityIcons name="store-outline" size={23} color={accent} />
               </View>
-              <Text variant="titleLarge" accessibilityRole="header" style={styles.dialogTitle}>Dodaj sklep</Text>
-              <IconButton icon="close" mode="contained-tonal" accessibilityLabel="Zamknij formularz" disabled={saving} onPress={close} />
+              <Text variant="titleLarge" accessibilityRole="header" style={styles.dialogTitle}>{t("Dodaj sklep")}</Text>
+              <IconButton icon="close" mode="contained-tonal" accessibilityLabel={t("Zamknij formularz")} disabled={saving} onPress={close} />
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
-              <TextInput mode="outlined" outlineColor={surfaces.border} activeOutlineColor={accent} label="Nazwa sklepu" value={name} onChangeText={setName} maxLength={100} />
+              <TextInput mode="outlined" outlineColor={surfaces.border} activeOutlineColor={accent} label={t("Nazwa sklepu")} value={name} onChangeText={setName} maxLength={100} />
               <CategoryPicker type="expense" value={category} onChange={setCategory} />
             </ScrollView>
             <View style={[styles.actions, { borderTopColor: surfaces.border }]}>
               {error ? <HelperText type="error" visible padding="none" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</HelperText> : null}
               <Button mode="contained" buttonColor={accent} icon="check" contentStyle={styles.saveButton} disabled={!loaded || !name.trim() || !category || saving} loading={saving} onPress={save}>
-                Dodaj sklep
+                {t("Dodaj sklep")}
               </Button>
             </View>
           </View>

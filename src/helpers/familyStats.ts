@@ -107,7 +107,8 @@ function personTotals(entries: Transaction[], people: StatPerson[]) {
 export function buildFamilyMonthStats(
   entries: Transaction[],
   members: Member[],
-  monthKey: string
+  monthKey: string,
+  formatMoney = formatPln
 ): FamilyMonthStats {
   const people = peopleFrom(members);
   const monthEntries = entriesInMonth(entries, monthKey);
@@ -128,7 +129,7 @@ export function buildFamilyMonthStats(
       now.map((row) => ({
         name: row.person.name,
         raw: row.spent,
-        label: formatPln(row.spent),
+        label: formatMoney(row.spent),
       })),
       "Nikt jeszcze nie dziurawił portfela."
     ),
@@ -140,7 +141,7 @@ export function buildFamilyMonthStats(
       now.map((row) => ({
         name: row.person.name,
         raw: row.pleasures,
-        label: formatPln(row.pleasures),
+        label: formatMoney(row.pleasures),
       })),
       "Zero rozrywki. Mnisi w tym domu."
     ),
@@ -164,7 +165,7 @@ export function buildFamilyMonthStats(
       now.map((row) => ({
         name: row.person.name,
         raw: row.food,
-        label: formatPln(row.food),
+        label: formatMoney(row.food),
       })),
       "Nikt nie fundował sobie menu dnia."
     ),

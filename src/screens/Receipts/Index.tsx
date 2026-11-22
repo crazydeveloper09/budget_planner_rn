@@ -1,3 +1,5 @@
+import { useLanguage } from "../../i18n/language";
+import { useTranslation } from "../../i18n/messages";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useKeyboardVisible } from "../../helpers/useKeyboardVisible";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,23 +13,23 @@ import ReceiptPreviewModal from "../../components/ReceiptPreviewModal";
 import EditEntryModal from "../../components/EditEntryModal";
 import { useProfile } from "../../contexts/ProfileContext";
 import { Receipt } from "../../db/interfaces";
-import { formatPln } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 import AddReceiptModal from "./AddReceiptModal";
 
-function formatDay(iso: string) {
+function formatDay(iso: string, locale: string) {
   const [year, month, day] = iso.split("-").map(Number);
   if (!year || !month || !day) return iso;
-  return new Date(year, month - 1, day).toLocaleDateString("pl-PL");
+  return new Date(year, month - 1, day).toLocaleDateString(locale);
 }
 
 function monthKey(iso: string) {
   return iso.slice(0, 7);
 }
 
-function monthLabel(key: string) {
+function monthLabel(key: string, locale: string) {
   const [year, month] = key.split("-").map(Number);
   if (!year || !month) return key;
-  const label = new Date(year, month - 1, 1).toLocaleDateString("pl-PL", {
+  const label = new Date(year, month - 1, 1).toLocaleDateString(locale, {
     month: "long",
     year: "numeric",
   });
@@ -35,6 +37,9 @@ function monthLabel(key: string) {
 }
 
 const ReceiptsIndexScreen: React.FC = () => {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const { accent, surfaces } = useAccent();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
@@ -58,8 +63,9 @@ const ReceiptsIndexScreen: React.FC = () => {
     return keys;
   }, [receipts, thisMonth]);
   const categories = useMemo(
-    () => Array.from(new Set(receipts.map((item) => item.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pl")),
-    [receipts]
+    () => Array.from(new Set(receipts.map((item) => item.category).filter(Boolean)))
+      .sort((a, b) => t(a).localeCompare(t(b), locale)),
+    [locale, receipts, t]
   );
 
   const data = useMemo(() => {
@@ -68,18 +74,18 @@ const ReceiptsIndexScreen: React.FC = () => {
       if (month && monthKey(item.date) !== month) return false;
       if (category && item.category !== category) return false;
       if (!needle) return true;
-      const hay = `${item.name} ${item.category} ${item.ownerName ?? ""} ${item.amount}`.toLowerCase();
+      const hay = `${item.name} ${t(item.category)} ${item.category} ${item.ownerName ?? ""} ${item.amount}`.toLowerCase();
       return hay.includes(needle);
     });
-  }, [category, month, query, receipts]);
+  }, [category, month, query, receipts, t]);
 
   const filtersOn = Boolean(query.trim() || month || category);
 
   const confirmDelete = (id: string) => {
-    Alert.alert("Usunąć paragon?", "Zdjęcie zniknie z telefonu i z rodzinnego budżetu.", [
-      { text: "Anuluj", style: "cancel" },
+    Alert.alert(t("Usunąć paragon?"), t("Zdjęcie zniknie z telefonu i z rodzinnego budżetu."), [
+      { text: t("Anuluj"), style: "cancel" },
       {
-        text: "Usuń",
+        text: t("Usuń"),
         style: "destructive",
         onPress: () => {
           setOpen(null);
@@ -94,7 +100,7 @@ const ReceiptsIndexScreen: React.FC = () => {
       <View style={styles.toolbar}>
         <TextInput
           mode="outlined"
-          placeholder="Szukaj sklepu, kategorii, kwoty…"
+          placeholder={t("Szukaj sklepu, kategorii, kwoty…")}
           value={query}
           onChangeText={setQuery}
           dense
@@ -109,7 +115,7 @@ const ReceiptsIndexScreen: React.FC = () => {
             onPress={() => setMonth(null)}
             style={[styles.chip, { borderColor: surfaces.border }, !month && { borderColor: accent, backgroundColor: surfaces.surfaceStrong }]}
           >
-            <Text style={[styles.chipText, !month && { color: accent }]}>Wszystkie daty</Text>
+            <Text style={[styles.chipText, !month && { color: accent }]}>{t("Wszystkie daty")}</Text>
           </Pressable>
           {months.map((key) => (
             <Pressable
@@ -122,7 +128,7 @@ const ReceiptsIndexScreen: React.FC = () => {
               ]}
             >
               <Text style={[styles.chipText, month === key && { color: accent }]}>
-                {key === thisMonth ? "Ten miesiąc" : monthLabel(key)}
+                {key === thisMonth ? t("Ten miesiąc") : monthLabel(key, locale)}
               </Text>
             </Pressable>
           ))}
@@ -133,7 +139,7 @@ const ReceiptsIndexScreen: React.FC = () => {
               onPress={() => setCategory(null)}
               style={[styles.chip, { borderColor: surfaces.border }, !category && { borderColor: accent, backgroundColor: surfaces.surfaceStrong }]}
             >
-              <Text style={[styles.chipText, !category && { color: accent }]}>Wszystkie kategorie</Text>
+              <Text style={[styles.chipText, !category && { color: accent }]}>{t("Wszystkie kategorie")}</Text>
             </Pressable>
             {categories.map((item) => (
               <Pressable
@@ -145,7 +151,7 @@ const ReceiptsIndexScreen: React.FC = () => {
                   category === item && { borderColor: accent, backgroundColor: surfaces.surfaceStrong },
                 ]}
               >
-                <Text style={[styles.chipText, category === item && { color: accent }]}>{item}</Text>
+                <Text style={[styles.chipText, category === item && { color: accent }]}>{t(item)}</Text>
               </Pressable>
             ))}
           </ScrollView>
@@ -154,11 +160,11 @@ const ReceiptsIndexScreen: React.FC = () => {
 
       {receipts.length === 0 ? (
         <Text style={styles.empty}>
-          Tu zbierają się zdjęcia paragonów. Dodaj pierwsze plusem na dole albo przy wydatku w Podsumowaniu.
+          {t("Tu zbierają się zdjęcia paragonów. Dodaj pierwsze plusem na dole albo przy wydatku w Podsumowaniu.")}
         </Text>
       ) : data.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <Text style={styles.empty}>Nic nie pasuje do filtrów.</Text>
+          <Text style={styles.empty}>{t("Nic nie pasuje do filtrów.")}</Text>
           {filtersOn ? (
             <Pressable
               onPress={() => {
@@ -167,7 +173,7 @@ const ReceiptsIndexScreen: React.FC = () => {
                 setCategory(null);
               }}
             >
-              <Text style={[styles.clear, { color: accent }]}>Wyczyść filtry</Text>
+              <Text style={[styles.clear, { color: accent }]}>{t("Wyczyść filtry")}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -183,28 +189,28 @@ const ReceiptsIndexScreen: React.FC = () => {
               <Pressable onPress={() => setOpen(item)} onLongPress={() => confirmDelete(item.id)}>
                 <Image source={{ uri: item.uri }} style={styles.image} />
                 <Text style={styles.cardTitle} numberOfLines={1}>
-                  {item.name || item.category}
+                  {item.name || t(item.category)}
                 </Text>
-                {item.standalone ? <Text style={styles.meta}>Poza planem wydatków</Text> : null}
+                {item.standalone ? <Text style={styles.meta}>{t("Poza planem wydatków")}</Text> : null}
                 <Text style={[styles.meta, { color: accent }]} numberOfLines={2}>
-                  {formatDay(item.date)} · {formatPln(item.amount)}
+                  {formatDay(item.date, locale)} · {formatMoney(item.amount)}
                 </Text>
               </Pressable>
               {item.entryId === null || !loanEntries.has(item.entryId) ? <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Edytuj paragon"
+                accessibilityLabel={t("Edytuj paragon")}
                 onPress={() => setEditing(item)}
                 style={styles.editButton}
               >
                 <MaterialCommunityIcons name="pencil-outline" size={18} color={accent} />
-                <Text style={{ color: accent }}>Edytuj</Text>
+                <Text style={{ color: accent }}>{t("Edytuj")}</Text>
               </Pressable> : null}
             </View>
           )}
         />
       )}
 
-      {!keyboardVisible ? <Pressable accessibilityRole="button" accessibilityLabel="Dodaj paragon" onPress={() => setAdding(true)} style={[styles.fab, { backgroundColor: accent, bottom: menuClearance + 20 }]}>
+      {!keyboardVisible ? <Pressable accessibilityRole="button" accessibilityLabel={t("Dodaj paragon")} onPress={() => setAdding(true)} style={[styles.fab, { backgroundColor: accent, bottom: menuClearance + 20 }]}>
         <MaterialCommunityIcons name="plus" size={28} color="#fff" />
       </Pressable> : null}
 

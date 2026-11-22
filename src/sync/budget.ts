@@ -19,6 +19,7 @@ type SnapshotResponse = {
   household: {
     name: string;
     accountType: User["accountType"];
+    currency?: string;
     dailySaldo?: number;
     encrypted?: boolean;
     walletBalance?: number | null;
@@ -67,6 +68,7 @@ export async function pushSqliteBudget(): Promise<SnapshotResponse | null> {
     profile: {
       name: profile.name,
       accountType: profile.accountType,
+      currency: profile.currency,
       dailySaldo: profile.dailySaldo,
       walletBalance: currentWallet(profile, entries),
       walletSetOn: profile.walletSetOn,
@@ -170,6 +172,7 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
       household: {
         name: plain.profile.name,
         accountType: plain.profile.accountType,
+        currency: plain.profile.currency,
         dailySaldo: plain.profile.dailySaldo,
         encrypted: true,
         walletBalance: plain.profile.walletBalance,
@@ -216,6 +219,7 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
       {
         name: snapshot.household.name,
         accountType: snapshot.household.accountType,
+        currency: snapshot.household.currency,
         walletBalance: snapshot.household.walletBalance,
         walletSetOn: snapshot.household.walletSetOn,
         walletAfterId: snapshot.household.walletAfterId,
@@ -230,6 +234,7 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
       (await updateProfile(profile.id, {
         name: snapshot.household.name,
         accountType: snapshot.household.accountType,
+        currency: snapshot.household.currency,
         dailySaldo: snapshot.household.dailySaldo,
         walletBalance: snapshot.household.walletBalance,
         walletSetOn: snapshot.household.walletSetOn,

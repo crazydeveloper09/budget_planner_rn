@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import React from "react";
 import { View, Pressable, StyleSheet } from "react-native";
 import { Text } from "react-native-paper";
@@ -17,16 +18,17 @@ export function goalCategoryIcon(category?: string) {
   return (GOAL_CATEGORIES.find(item => item.label === category) ?? GOAL_CATEGORIES[6]).icon;
 }
 export default function GoalCategoryPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useTranslation();
   const { accent, surfaces } = useAccent();
   return <View style={styles.root}>
-    <Text style={styles.heading}>Kategoria celu</Text>
+    <Text style={styles.heading}>{t("Kategoria celu")}</Text>
     <View style={styles.list}>
       {GOAL_CATEGORIES.map(item => {
         const selected = value === item.label;
-        return <Pressable key={item.label} accessibilityRole="radio" accessibilityLabel={item.label} accessibilityState={{ checked: selected }} onPress={() => onChange(item.label)} style={({ pressed }) => [styles.tile, { backgroundColor: selected ? surfaces.surfaceStrong : surfaces.surface, borderColor: selected ? accent : surfaces.border, opacity: pressed ? 0.75 : 1 }]}>
+        return <Pressable key={item.label} accessibilityRole="radio" accessibilityLabel={t(item.label)} accessibilityState={{ checked: selected }} onPress={() => onChange(item.label)} style={({ pressed }) => [styles.tile, { backgroundColor: selected ? surfaces.surfaceStrong : surfaces.surface, borderColor: selected ? accent : surfaces.border, opacity: pressed ? 0.75 : 1 }]}>
           {selected ? <View style={[styles.check, { backgroundColor: accent }]}><MaterialCommunityIcons name="check" size={11} color="#fff" /></View> : null}
           <View style={[styles.icon, { backgroundColor: selected ? accent : surfaces.surfaceStrong }]}><MaterialCommunityIcons name={item.icon} size={25} color={selected ? "#fff" : accent} /></View>
-          <Text style={[styles.label, { color: selected ? accent : "#514452" }]}>{item.label}</Text>
+          <Text style={[styles.label, { color: selected ? accent : "#514452" }]}>{t(item.label)}</Text>
         </Pressable>;
       })}
     </View>

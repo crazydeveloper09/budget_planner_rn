@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import { FontAwesome, FontAwesome5, MaterialCommunityIcons } from "@expo/vector-icons";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { StyleSheet, View } from "react-native";
@@ -12,6 +13,7 @@ import SettingsNavigator from "./Settings";
 const Tab = createBottomTabNavigator();
 
 const MainNavigator = () => {
+  const t = useTranslation();
   const { profile } = useProfile();
   const showChat = profile?.accountType === "family" || profile?.accountType === "business";
   return (
@@ -29,7 +31,7 @@ const MainNavigator = () => {
           name="Expenses"
           component={ExpensesNavigator}
           options={{
-            tabBarLabel: "Historia",
+            tabBarLabel: t("Historia"),
             tabBarIcon: ({ color, size }) => (
               <FontAwesome5 name="clipboard-list" color={color} size={size} />
             ),
@@ -39,7 +41,7 @@ const MainNavigator = () => {
           name="Receipts"
           component={ReceiptsNavigator}
           options={{
-            tabBarLabel: "Paragony",
+            tabBarLabel: t("Paragony"),
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="file-image-outline" color={color} size={size} />
             ),
@@ -50,7 +52,7 @@ const MainNavigator = () => {
             name="Chat"
             component={ChatNavigator}
             options={{
-              tabBarLabel: "Czat",
+              tabBarLabel: t("Czat"),
               tabBarIcon: ({ color, size }) => (
                 <MaterialCommunityIcons name="chat-outline" color={color} size={size} />
               ),
@@ -61,7 +63,7 @@ const MainNavigator = () => {
           name="User"
           component={UserNavigator}
           options={{
-            tabBarLabel: "Profil",
+            tabBarLabel: t("Profil"),
             tabBarIcon: ({ color, size }) => (
               <FontAwesome name="user-circle" color={color} size={size} />
             ),
@@ -71,7 +73,7 @@ const MainNavigator = () => {
           name="Settings Navigator"
           component={SettingsNavigator}
           options={{
-            tabBarLabel: "Ustawienia",
+            tabBarLabel: t("Ustawienia"),
             tabBarIcon: ({ color, size }) => (
               <MaterialCommunityIcons name="cog" color={color} size={size} />
             ),

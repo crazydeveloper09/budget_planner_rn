@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { View, StyleSheet } from "react-native";
 import { useAccent } from "../contexts/ThemeContext";
@@ -8,6 +9,7 @@ import { getStackScreenOptions } from "./stackOptions";
 const Stack = createNativeStackNavigator();
 
 const ReceiptsNavigator = () => {
+  const t = useTranslation();
   const { accent } = useAccent();
   return (
     <View style={styles.root}>
@@ -15,7 +17,7 @@ const ReceiptsNavigator = () => {
         <Stack.Screen
           name="Receipts Index"
           component={ReceiptsIndexScreen}
-          options={{ headerTitle: "Paragony" }}
+          options={{ headerTitle: t("Paragony") }}
         />
       </Stack.Navigator>
     </View>

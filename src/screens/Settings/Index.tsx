@@ -1,6 +1,7 @@
+import { useTranslation } from "../../i18n/messages";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { Button, Text, TextInput } from "react-native-paper";
+import { Button, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useNavigation } from "@react-navigation/native";
@@ -10,7 +11,8 @@ import { useAccent } from "../../contexts/ThemeContext";
 import { AccountType } from "../../db/interfaces";
 import { ACCOUNT_TYPES, getAccountTypeConfig } from "../../helpers/accountTypes";
 import { ACCENT_PALETTE } from "../../helpers/colors";
-import { parseAmount } from "../../helpers/money";
+import AddAccountModal from "./AddAccountModal";
+import LanguagePicker from "../../components/LanguagePicker";
 import {
   BUY_ME_A_COFFEE_URL,
   CREATOR_NAME,
@@ -18,16 +20,13 @@ import {
 } from "../../helpers/support";
 
 const SettingsIndexScreen: React.FC = () => {
+  const t = useTranslation();
   const { accent, surfaces, setAccent } = useAccent();
   const navigation = useNavigation();
   const { user, household, cloudMembers, logout, createHousehold, profileHasCloud } = useAuth();
   const { profile, profiles, switchAccount, addAccount } = useProfile();
   const [cloudFlags, setCloudFlags] = useState<Record<number, boolean>>({});
   const [addingType, setAddingType] = useState<AccountType | null>(null);
-  const [newName, setNewName] = useState("");
-  const [newWallet, setNewWallet] = useState("");
-  const [saving, setSaving] = useState(false);
-  const adding = addingType ? getAccountTypeConfig(addingType) : null;
   const byType = useMemo(
     () => Object.fromEntries(profiles.map((item) => [item.accountType, item])) as Partial<
       Record<AccountType, (typeof profiles)[number]>
@@ -47,39 +46,39 @@ const SettingsIndexScreen: React.FC = () => {
     };
   }, [profileHasCloud, profiles, user?.id]);
 
-  const activeType = profile ? getAccountTypeConfig(profile.accountType).title : "konto";
+  const activeType = profile ? t(getAccountTypeConfig(profile.accountType).title) : t("Nowe konto");
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
   const openUrl = (url: string) => {
     void Linking.openURL(url).catch(() => {
-      Alert.alert("Nie udało się otworzyć", url);
+      Alert.alert(t("Nie udało się otworzyć"), url);
     });
   };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Chmura · {activeType}</Text>
+      <LanguagePicker />
+      <Text style={styles.title}>{t("Chmura ·")}{" "}{activeType}</Text>
       {user ? (
       <Text style={styles.subtitle}>
         {user.username}
-        {user.role === "owner"
-          ? " · konto główne"
+        {" · "}{user.role === "owner"
+          ? t("konto główne")
           : household?.accountType === "business"
-            ? " · pracownik"
-            : " · członek rodziny"}
-        {"\n"}Sesja należy do aktywnego budżetu. Inne typy logujesz osobno po przełączeniu.
+            ? t("pracownik")
+            : t("członek rodziny")}
+        {"\n"}{t("Sesja należy do aktywnego budżetu. Inne typy logujesz osobno po przełączeniu.")}
       </Text>
       ) : (
       <Text style={styles.subtitle}>
-        To konto nie jest jeszcze w chmurze. Zaloguj się albo załóż nowe — synchronizacja dotyczy tylko aktywnego typu.
+        {t("To konto nie jest jeszcze w chmurze. Zaloguj się albo załóż nowe — synchronizacja dotyczy tylko aktywnego typu.")}
       </Text>
       )}
       {household ? (
         <>
           <Text style={styles.meta}>{household.name}</Text>
           <Text style={styles.e2eNote}>
-            Budżet w chmurze jest szyfrowany na telefonie (E2E). Serwer przechowuje tylko szyfrogram — bez kwot i
-            nazw wpisów.
+            {t("Budżet w chmurze jest szyfrowany na telefonie (E2E). Serwer przechowuje tylko szyfrogram — bez kwot i nazw wpisów.")}
           </Text>
         </>
       ) : user?.role === "owner" && profile ? (
@@ -93,11 +92,11 @@ const SettingsIndexScreen: React.FC = () => {
               name: profile.name,
               accountType: profile.accountType,
             }).catch((error) => {
-              Alert.alert("Nie udało się", apiErrorMessage(error, "Nie powiązano budżetu z chmurą."));
+              Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nie powiązano budżetu z chmurą.")));
             });
           }}
         >
-          Powiąż budżet z chmurą
+          {t("Powiąż budżet z chmurą")}
         </Button>
       ) : null}
       {cloudMembers.length > 0 ? (
@@ -117,7 +116,7 @@ const SettingsIndexScreen: React.FC = () => {
         style={[styles.logout, { borderColor: accent }]}
         onPress={() => void logout()}
       >
-        Wyloguj
+        {t("Wyloguj")}
       </Button>
       ) : (
       <Button
@@ -127,14 +126,14 @@ const SettingsIndexScreen: React.FC = () => {
         style={styles.logout}
         onPress={() => navigation.navigate("Auth" as never)}
       >
-        Zaloguj się / załóż konto
+        {t("Zaloguj się / załóż konto")}
       </Button>
       )}
 
       <>
-          <Text style={[styles.title, styles.colorTitle]}>Typ konta</Text>
+          <Text style={[styles.title, styles.colorTitle]}>{t("Typ konta")}</Text>
           <Text style={styles.subtitle}>
-            Każdy typ to osobny budżet. Po przełączeniu możesz zalogować albo zarejestrować chmurę właśnie dla niego.
+            {t("Każdy typ to osobny budżet. Po przełączeniu możesz zalogować albo zarejestrować chmurę właśnie dla niego.")}
           </Text>
           <View style={styles.accountCards}>
             {ACCOUNT_TYPES.map((item) => {
@@ -150,8 +149,6 @@ const SettingsIndexScreen: React.FC = () => {
                       return;
                     }
                     setAddingType(item.type);
-                    setNewName("");
-                    setNewWallet("");
                   }}
                   style={[
                     styles.accountCard,
@@ -163,13 +160,13 @@ const SettingsIndexScreen: React.FC = () => {
                     <MaterialCommunityIcons name={item.icon} size={22} color={selected ? "#fff" : accent} />
                   </View>
                   <View style={styles.accountCopy}>
-                    <Text style={[styles.accountTitle, selected && { color: accent }]}>{item.title}</Text>
+                      <Text style={[styles.accountTitle, selected && { color: accent }]}>{t(item.title)}</Text>
                     <Text style={styles.accountMeta}>
                       {existing
-                        ? `${selected ? "Aktywne" : "Przełącz"} · ${existing.name}${
-                            cloudFlags[existing.id] ? " · chmura" : " · tylko telefon"
+                        ? `${selected ? t("Aktywne") : t("Przełącz")} · ${existing.name} · ${existing.currency} · ${
+                            t(cloudFlags[existing.id] ? t("chmura") : t("tylko telefon"))
                           }`
-                        : "Dodaj ten typ konta"}
+                        : t("Dodaj ten typ konta")}
                     </Text>
                   </View>
                   {selected ? (
@@ -185,74 +182,11 @@ const SettingsIndexScreen: React.FC = () => {
               );
             })}
           </View>
-          {adding ? (
-            <View style={styles.addBox}>
-              <Text style={styles.addTitle}>Nowe {adding.title.toLowerCase()}</Text>
-              <TextInput
-                mode="outlined"
-                label={adding.nameLabel}
-                placeholder={adding.namePlaceholder}
-                value={newName}
-                onChangeText={setNewName}
-                style={styles.input}
-                outlineColor={surfaces.border}
-                activeOutlineColor={accent}
-              />
-              <TextInput
-                mode="outlined"
-                label="Ile masz teraz na koncie"
-                placeholder="np. 2450"
-                value={newWallet}
-                onChangeText={setNewWallet}
-                keyboardType="decimal-pad"
-                style={styles.input}
-                outlineColor={surfaces.border}
-                activeOutlineColor={accent}
-              />
-              <Button
-                mode="contained"
-                buttonColor={accent}
-                textColor="#fff"
-                style={styles.logout}
-                disabled={saving}
-                onPress={() => {
-                  const walletBalance = parseAmount(newWallet);
-                  if (newName.trim().length < 2) {
-                    Alert.alert("Nazwa", `Uzupełnij pole „${adding.nameLabel}”.`);
-                    return;
-                  }
-                  if (walletBalance === null) {
-                    Alert.alert("Stan konta", "Podaj aktualny stan konta. Zero też wchodzi.");
-                    return;
-                  }
-                  setSaving(true);
-                  void addAccount({
-                    name: newName.trim(),
-                    accountType: adding.type,
-                    walletBalance,
-                  })
-                    .then(() => {
-                      setAddingType(null);
-                      setNewWallet("");
-                    })
-                    .catch((error) => {
-                      Alert.alert("Nie udało się", apiErrorMessage(error, "Nie utworzono konta."));
-                    })
-                    .finally(() => setSaving(false));
-                }}
-              >
-                Utwórz i przełącz
-              </Button>
-              <Button mode="text" textColor={accent} onPress={() => setAddingType(null)}>
-                Anuluj
-              </Button>
-            </View>
-          ) : null}
       </>
 
-      <Text style={[styles.title, styles.colorTitle]}>Kolor aplikacji</Text>
+      <Text style={[styles.title, styles.colorTitle]}>{t("Kolor aplikacji")}</Text>
       <Text style={styles.subtitle}>
-        Wybierz główny kolor. Zmieni się nagłówek, przyciski i akcenty w całej apce.
+        {t("Wybierz główny kolor. Zmieni się nagłówek, przyciski i akcenty w całej apce.")}
       </Text>
       <View style={styles.grid}>
         {ACCENT_PALETTE.map((item) => {
@@ -284,7 +218,7 @@ const SettingsIndexScreen: React.FC = () => {
         })}
       </View>
 
-      <Text style={[styles.title, styles.helpTitle]}>Pomoc i informacje</Text>
+      <Text style={[styles.title, styles.helpTitle]}>{t("Pomoc i informacje")}</Text>
       <View style={styles.accountCards}>
         <Pressable
           onPress={() =>
@@ -301,8 +235,8 @@ const SettingsIndexScreen: React.FC = () => {
             <MaterialCommunityIcons name="message-alert-outline" size={22} color={accent} />
           </View>
           <View style={styles.accountCopy}>
-            <Text style={styles.accountTitle}>Zgłoś uwagę</Text>
-            <Text style={styles.accountMeta}>Napisz, jeśli coś nie działa</Text>
+            <Text style={styles.accountTitle}>{t("Zgłoś uwagę")}</Text>
+            <Text style={styles.accountMeta}>{t("Napisz, jeśli coś nie działa")}</Text>
           </View>
           <MaterialCommunityIcons name="open-in-new" size={20} color={accent} />
         </Pressable>
@@ -321,8 +255,8 @@ const SettingsIndexScreen: React.FC = () => {
             <MaterialCommunityIcons name="lightbulb-outline" size={22} color={accent} />
           </View>
           <View style={styles.accountCopy}>
-            <Text style={styles.accountTitle}>Pomysł na ulepszenie</Text>
-            <Text style={styles.accountMeta}>Napisz, czego brakuje</Text>
+            <Text style={styles.accountTitle}>{t("Pomysł na ulepszenie")}</Text>
+            <Text style={styles.accountMeta}>{t("Napisz, czego brakuje")}</Text>
           </View>
           <MaterialCommunityIcons name="open-in-new" size={20} color={accent} />
         </Pressable>
@@ -334,8 +268,8 @@ const SettingsIndexScreen: React.FC = () => {
             <MaterialCommunityIcons name="shield-account-outline" size={22} color={accent} />
           </View>
           <View style={styles.accountCopy}>
-            <Text style={styles.accountTitle}>Polityka prywatności</Text>
-            <Text style={styles.accountMeta}>Jak przetwarzamy dane</Text>
+            <Text style={styles.accountTitle}>{t("Polityka prywatności")}</Text>
+            <Text style={styles.accountMeta}>{t("Jak przetwarzamy dane")}</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
         </Pressable>
@@ -347,7 +281,7 @@ const SettingsIndexScreen: React.FC = () => {
             <MaterialCommunityIcons name="coffee-outline" size={22} color={accent} />
           </View>
           <View style={styles.accountCopy}>
-            <Text style={styles.accountTitle}>Postaw kawę</Text>
+            <Text style={styles.accountTitle}>{t("Postaw kawę")}</Text>
             <Text style={styles.accountMeta}>Buy Me a Coffee</Text>
           </View>
           <MaterialCommunityIcons name="open-in-new" size={20} color={accent} />
@@ -355,10 +289,17 @@ const SettingsIndexScreen: React.FC = () => {
       </View>
 
       <View style={styles.about}>
-        <Text style={styles.version}>Wersja {version}</Text>
+        <Text style={styles.version}>{t("Wersja")}{" "}{version}</Text>
         <View style={[styles.aboutDivider, { backgroundColor: surfaces.border }]} />
-        <Text style={styles.credit}>Stworzone z ❤️ przez {CREATOR_NAME}</Text>
+        <Text style={styles.credit}>{t("Stworzone z ❤️ przez")}{" "}{CREATOR_NAME}</Text>
       </View>
+      {addingType && (
+        <AddAccountModal
+          accountType={addingType}
+          onClose={() => setAddingType(null)}
+          onCreate={addAccount}
+        />
+      )}
     </ScrollView>
   );
 };
@@ -451,20 +392,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#6b5f6a",
     marginTop: 2,
-  },
-  addBox: {
-    marginTop: 8,
-    marginBottom: 8,
-  },
-  addTitle: {
-    fontFamily: "MontserratSemiBold",
-    fontSize: 15,
-    color: "#1f1220",
-    marginBottom: 10,
-  },
-  input: {
-    backgroundColor: "#fff",
-    marginBottom: 10,
   },
   grid: {
     flexDirection: "row",

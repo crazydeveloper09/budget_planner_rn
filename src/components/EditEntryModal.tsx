@@ -1,3 +1,5 @@
+import { useLanguage } from "../i18n/language";
+import { useTranslation } from "../i18n/messages";
 import { useBudgetGuard } from "./useBudgetGuard";
 import React, { useEffect, useState } from "react";
 import {
@@ -32,9 +34,9 @@ type EditEntryModalProps = {
   onSave: (input: NewTransaction) => Promise<void>;
 };
 
-function formatDay(iso: string) {
+function formatDay(iso: string, locale: string) {
   const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("pl-PL", {
+  return new Date(year, month - 1, day).toLocaleDateString(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -48,6 +50,8 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const { locale } = useLanguage();
+  const t = useTranslation();
   const { accent } = useAccent();
   const { confirmIfOverBudget, budgetGuardModal } = useBudgetGuard();
   const { profile, members } = useProfile();
@@ -114,7 +118,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
       onClose();
     } catch (error) {
       console.error(error);
-      Alert.alert("Nie udało się zapisać", "Spróbuj ponownie.");
+      Alert.alert(t("Nie udało się zapisać"), "Spróbuj ponownie.");
     } finally {
       setSaving(false);
     }
@@ -141,7 +145,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
             {showDate ? (
               <Pressable style={[styles.dateBtn, { borderColor: "#d7c8d3" }]} onPress={() => setDateOpen(true)}>
                 <MaterialCommunityIcons name="calendar" size={20} color={accent} />
-                <Text style={styles.dateBtnText}>{formatDay(date)}</Text>
+                <Text style={styles.dateBtnText}>{formatDay(date, locale)}</Text>
               </Pressable>
             ) : null}
 
@@ -151,7 +155,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
 
             <TextInput
               mode="outlined"
-              label="Kwota"
+              label={t("Kwota")}
               placeholder="np. 45"
               value={amount}
               onChangeText={setAmount}
@@ -162,7 +166,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
             />
             <TextInput
               mode="outlined"
-              label="Nazwa (opcjonalnie)"
+              label={t("Nazwa (opcjonalnie)")}
               placeholder={type === "expense" ? "np. Lidl" : "np. Pensja"}
               value={name}
               onChangeText={setName}
@@ -180,7 +184,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
               textColor="#fff"
               style={styles.save}
             >
-              Zapisz zmiany
+              {t("Zapisz zmiany")}
             </Button>
           </ScrollView>
           <DateTimePickerModal
@@ -192,8 +196,8 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
               setDateOpen(false);
             }}
             onCancel={() => setDateOpen(false)}
-            confirmTextIOS="Wybierz"
-            cancelTextIOS="Anuluj"
+            locale={locale} confirmTextIOS={t("Wybierz")}
+            cancelTextIOS={t("Anuluj")}
           />
         {budgetGuardModal}
     </KeyboardAvoidingView>

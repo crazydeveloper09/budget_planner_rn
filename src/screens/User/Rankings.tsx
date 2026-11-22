@@ -1,3 +1,5 @@
+import { useLanguage } from "../../i18n/language";
+import { useTranslation } from "../../i18n/messages";
 import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { IconButton, Text } from "react-native-paper";
@@ -10,13 +12,16 @@ import { useNavigation } from "@react-navigation/native";
 import { buildFamilyMonthStats, entriesInMonth, spendByCategory } from "../../helpers/familyStats";
 import { personalSpendComment } from "../../helpers/spendComment";
 import { formatMonthLabel, monthKeyFromDate, shiftMonth } from "../../helpers/monthKey";
-import { formatPln } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
 import { ownerLabel } from "../../helpers/owners";
 import { recurringDate } from "../../helpers/spendingPlan";
 import { Transaction } from "../../db/interfaces";
 
 const RankingsScreen: React.FC = () => {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const navigation = useNavigation();
   const { accent, surfaces } = useAccent();
   const { members, profile } = useProfile();
@@ -28,13 +33,13 @@ const RankingsScreen: React.FC = () => {
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const monthEntries = useMemo(() => entriesInMonth(entries, month), [entries, month]);
   const stats = useMemo(() => {
-    if (isFamily) return buildFamilyMonthStats(entries, members, month);
+    if (isFamily) return buildFamilyMonthStats(entries, members, month, formatMoney);
     const { categories, totalExpenses, totalIncome } = spendByCategory(monthEntries);
     return { awards: [], categories, totalExpenses, totalIncome };
-  }, [entries, isFamily, members, month, monthEntries]);
+  }, [entries, formatMoney, isFamily, members, month, monthEntries]);
   const comment = useMemo(
-    () => (isFamily ? null : personalSpendComment(stats.categories, stats.totalExpenses, month)),
-    [isFamily, month, stats.categories, stats.totalExpenses]
+    () => (isFamily ? null : personalSpendComment(stats.categories, stats.totalExpenses, month, formatMoney)),
+    [formatMoney, isFamily, month, stats.categories, stats.totalExpenses]
   );
   const canGoNext = month < currentMonth;
   const categories = stats.categories;
@@ -56,7 +61,7 @@ const RankingsScreen: React.FC = () => {
 
   useEffect(() => {
     navigation.setOptions({
-      headerTitle: isFamily ? "Ranking rodziny" : "Podsumowanie miesiąca",
+      headerTitle: isFamily ? t("Ranking rodziny") : t("Podsumowanie miesiąca"),
     });
   }, [isFamily, navigation]);
 
@@ -80,7 +85,7 @@ const RankingsScreen: React.FC = () => {
             <View style={styles.catBody}>
               <View style={styles.catTop}>
                 <Text style={styles.catName}>{item.label || "Bez kategorii"}</Text>
-                <Text style={styles.catAmount}>{formatPln(item.amount)}</Text>
+                <Text style={styles.catAmount}>{formatMoney(item.amount)}</Text>
               </View>
               <View style={[styles.barTrack, { backgroundColor: surfaces.surface }]}>
                 <View style={[styles.barFill, { backgroundColor: accent, width: `${Math.max(6, (item.amount / max) * 100)}%` }]} />
@@ -100,7 +105,7 @@ const RankingsScreen: React.FC = () => {
           <Pressable onPress={() => setMonth(shiftMonth(month, -1))} hitSlop={8} style={styles.monthBtn}>
             <MaterialCommunityIcons name="chevron-left" size={28} color={accent} />
           </Pressable>
-          <Text style={styles.monthLabel}>{formatMonthLabel(month)}</Text>
+          <Text style={styles.monthLabel}>{formatMonthLabel(month, locale)}</Text>
           <Pressable
             onPress={() => canGoNext && setMonth(shiftMonth(month, 1))}
             hitSlop={8}
@@ -110,13 +115,13 @@ const RankingsScreen: React.FC = () => {
           </Pressable>
         </View>
 
-        <Text style={styles.kicker}>Kategorie w tym miesiącu</Text>
+        <Text style={styles.kicker}>{t("Kategorie w tym miesiącu")}</Text>
         <Text style={styles.totals}>
-          Wydatki {formatPln(stats.totalExpenses)}
-          {stats.totalIncome > 0 ? ` · wpływy ${formatPln(stats.totalIncome)}` : ""}
+          {t("Wydatki")}{" "}{formatMoney(stats.totalExpenses)}
+          {stats.totalIncome > 0 ? ` · wpływy ${formatMoney(stats.totalIncome)}` : ""}
         </Text>
         {categories.length ? renderCategories() : (
-          <Text style={styles.empty}>Brak wydatków w tym miesiącu.</Text>
+          <Text style={styles.empty}>{t("Brak wydatków w tym miesiącu.")}</Text>
         )}
         {comment ? (
           <View style={[styles.commentCard, { backgroundColor: surfaces.surface }]}>
@@ -126,7 +131,7 @@ const RankingsScreen: React.FC = () => {
 
         {isFamily ? (
           <>
-        <Text style={[styles.kicker, styles.awardsKicker]}>Podium rodziny</Text>
+        <Text style={[styles.kicker, styles.awardsKicker]}>{t("Podium rodziny")}</Text>
         <Text style={styles.deck}>Medale za charakter. I za paragon.</Text>
         {stats.awards.map((award) => (
           <View key={award.id} style={[styles.card, { backgroundColor: surfaces.surface }]}>
@@ -153,16 +158,16 @@ const RankingsScreen: React.FC = () => {
               <View style={styles.detailHeader}>
                 <View style={styles.catBody}>
                   <Text style={styles.cardTitle}>{selected || "Bez kategorii"}</Text>
-                  <Text style={styles.catAmount}>{formatMonthLabel(month)}</Text>
+                  <Text style={styles.catAmount}>{formatMonthLabel(month, locale)}</Text>
                 </View>
-                <IconButton icon="close" style={styles.detailClose} accessibilityLabel="Zamknij" onPress={() => setSelected(null)} />
+                <IconButton icon="close" style={styles.detailClose} accessibilityLabel={t("Zamknij")} onPress={() => setSelected(null)} />
               </View>
               <FlatList
                 style={styles.detailList}
                 data={days}
                 extraData={expandedDay}
                 keyExtractor={(item) => item.date}
-                ListEmptyComponent={<Text style={styles.empty}>Brak operacji w tej kategorii.</Text>}
+                ListEmptyComponent={<Text style={styles.empty}>{t("Brak operacji w tej kategorii.")}</Text>}
                 renderItem={({ item }) => {
                   const expanded = expandedDay === item.date;
                   return (
@@ -173,7 +178,7 @@ const RankingsScreen: React.FC = () => {
                         onPress={() => setExpandedDay(expanded ? null : item.date)}
                         style={[styles.dayHeader, { backgroundColor: surfaces.surface }]}
                       >
-                        <Text style={[styles.catName, styles.catBody]}>{parsePickedDate(item.date).toLocaleDateString("pl-PL")}</Text>
+                        <Text style={[styles.catName, styles.catBody]}>{parsePickedDate(item.date).toLocaleDateString(locale)}</Text>
                         <Text style={styles.catAmount}>{item.operations.length}</Text>
                         <MaterialCommunityIcons name={expanded ? "chevron-up" : "chevron-down"} size={22} color={accent} />
                       </Pressable>
@@ -182,12 +187,12 @@ const RankingsScreen: React.FC = () => {
                           <View style={styles.catBody}>
                             <Text style={styles.catName}>{entry.name || entry.category || "Bez nazwy"}</Text>
                             <Text style={styles.catAmount}>
-                              Wydatek
+                              {t("Wydatek")}{" "}
                               {entry.regular ? " · Co miesiąc" : ""}
                               {isFamily ? ` · ${ownerLabel(entry.memberId, members)}` : ""}
                             </Text>
                           </View>
-                            <Text style={styles.catName}>−{formatPln(entry.amount)}</Text>
+                            <Text style={styles.catName}>−{formatMoney(entry.amount)}</Text>
                         </View>
                       )) : null}
                     </View>

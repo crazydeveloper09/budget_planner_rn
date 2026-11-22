@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/messages";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useKeyboardVisible } from "../../helpers/useKeyboardVisible";
 import { CommonActions, useNavigation } from "@react-navigation/native";
@@ -18,13 +19,15 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import CalendarPicker from "react-native-calendar-picker";
 import { Button, IconButton, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { months, weekdays } from "../../../defaultData";
+import { months as polishMonths, weekdays as polishWeekdays } from "../../../defaultData";
+import { useLanguage } from "../../i18n/language";
 import { useFinance } from "../../contexts/FinanceContext";
 import { useProfile } from "../../contexts/ProfileContext";
 import { Receipt, Transaction, TransactionType } from "../../db/interfaces";
 import { pickReceiptImage } from "../../helpers/receiptFiles";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
-import { formatPln, parseAmount } from "../../helpers/money";
+import { parseAmount } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 import ExpenseNameInput from "../../components/ExpenseNameInput";
 import CategoryPicker from "../../components/CategoryPicker";
 import OwnerPicker from "../../components/OwnerPicker";
@@ -39,14 +42,14 @@ import { totalExpenses, totalIncomings } from "./helpers/countSum";
 const EXPENSE_COLOR = "#b42318";
 const INCOME_COLOR = "#2D6A4F";
 
-function formatDayHeading(date: Date, isToday: boolean) {
-  const label = date.toLocaleDateString("pl-PL", {
+function formatDayHeading(date: Date, locale: string) {
+  const label = date.toLocaleDateString(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
   });
   const titled = label.charAt(0).toUpperCase() + label.slice(1);
-  return isToday ? `Dzisiaj · ${titled}` : titled;
+  return titled;
 }
 
 type DayEntryRowProps = {
@@ -76,14 +79,16 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
   onEdit,
   onRemove,
 }) => {
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const itemReceipts = receipts.filter((receipt) => receipt.entryId === item.id);
   const firstReceipt = itemReceipts[0];
   const isExpense = item.type === "expense";
   const amountColor = isExpense ? EXPENSE_COLOR : INCOME_COLOR;
   const meta = [
-    item.name ? item.category : null,
+    item.name ? t(item.category) : null,
     isFamily ? ownerLabel(item.memberId, members) : null,
-    itemReceipts.length > 1 ? `${itemReceipts.length} paragony` : null,
+    itemReceipts.length > 1 ? t("Paragony: {count}", { count: itemReceipts.length }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -105,7 +110,7 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
       )}
       <View style={styles.rowCopy}>
         <Text style={styles.rowTitle} numberOfLines={1}>
-          {item.name || item.category}
+          {item.name || t(item.category)}
         </Text>
         {meta ? (
           <Text style={styles.rowMeta} numberOfLines={1}>
@@ -115,7 +120,7 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
       </View>
       <Text style={[styles.rowAmount, { color: amountColor }]}>
         {isExpense ? "−" : "+"}
-        {formatPln(item.amount)}
+        {formatMoney(item.amount)}
       </Text>
       {!item.loanPaymentKey ? <Pressable onPress={() => onEdit(item)} hitSlop={8}>
         <MaterialCommunityIcons name="pencil-outline" size={22} color={accent} />
@@ -133,6 +138,18 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
 };
 
 const ExpensesIndexScreen: React.FC = () => {
+  const t = useTranslation();
+  const { locale } = useLanguage();
+  const { months, weekdays } = useMemo(() => {
+    if (locale === "pl-PL") return { months: polishMonths, weekdays: polishWeekdays };
+    const monthFormat = new Intl.DateTimeFormat(locale, { month: "long" });
+    const weekdayFormat = new Intl.DateTimeFormat(locale, { weekday: "short" });
+    return {
+      months: polishMonths.map((_, index) => monthFormat.format(new Date(2024, index, 1))),
+      weekdays: polishWeekdays.map((_, index) => weekdayFormat.format(new Date(2024, 0, index + 1))),
+    };
+  }, [locale]);
+  const { formatMoney } = useMoney();
   const navigation = useNavigation();
   const headerHeight = useHeaderHeight();
   const keyboardVisible = useKeyboardVisible();
@@ -170,7 +187,7 @@ const ExpensesIndexScreen: React.FC = () => {
   const incoming = totalIncomings(dayEntries);
   const isToday = selectedIso === toIsoDate(new Date());
   const leftover = remainingAfterDay(profile, entries, selectedIso);
-  const leftoverLabel = isToday ? "Po dzisiejszym dniu zostanie" : "Po tym dniu zostanie";
+  const leftoverLabel = t(isToday ? "Po dzisiejszym dniu zostanie" : "Po tym dniu zostanie");
   const markedDays = useMemo(() => {
     const days = new Set<string>();
     for (const entry of entries) {
@@ -228,7 +245,7 @@ const ExpensesIndexScreen: React.FC = () => {
       resetForm();
     } catch (error) {
       console.error(error);
-      Alert.alert("Nie udało się zapisać", "Spróbuj zapisać jeszcze raz.");
+      Alert.alert(t("Nie udało się zapisać"), t("Spróbuj zapisać jeszcze raz."));
     } finally {
       setSaving(false);
     }
@@ -276,49 +293,49 @@ const ExpensesIndexScreen: React.FC = () => {
           onPress={() => selectFormType("expense")}
         >
           <MaterialCommunityIcons name="minus-circle-outline" size={20} color={accent} />
-          <Text style={[styles.actionLabel, { color: accent }]}>Wydatek</Text>
+          <Text style={[styles.actionLabel, { color: accent }]}>{t("Wydatek")}</Text>
         </Pressable>
         <Pressable
           style={[styles.actionButton, formType === "income" && { borderColor: accent, backgroundColor: surfaces.surfaceStrong }]}
           onPress={() => selectFormType("income")}
         >
           <MaterialCommunityIcons name="plus-circle-outline" size={20} color={accent} />
-          <Text style={[styles.actionLabel, { color: accent }]}>Wpływ</Text>
+          <Text style={[styles.actionLabel, { color: accent }]}>{t("Wpływ")}</Text>
         </Pressable>
       </View>
 
       <View style={styles.summaryContainer}>
-        <View style={styles.dayHeadingRow}><Text style={styles.dayHeading}>{formatDayHeading(selectedStartDate, isToday)}</Text><Pressable accessibilityRole="button" accessibilityLabel="Dzienny limit i oszczędności" onPress={() => navigation.dispatch(CommonActions.navigate({ name: "User", params: { screen: "DailyBudget" } }))} style={styles.dailyLink}><MaterialCommunityIcons name="piggy-bank-outline" size={25} color="#111" /></Pressable></View>
+        <View style={styles.dayHeadingRow}><Text style={styles.dayHeading}>{isToday ? `${t("Dzisiaj")} · ` : ""}{formatDayHeading(selectedStartDate, locale)}</Text><Pressable accessibilityRole="button" accessibilityLabel={t("Dzienny limit i oszczędności")} onPress={() => navigation.dispatch(CommonActions.navigate({ name: "User", params: { screen: "DailyBudget" } }))} style={styles.dailyLink}><MaterialCommunityIcons name="piggy-bank-outline" size={25} color="#111" /></Pressable></View>
 
         <View style={styles.totals}>
           <View style={[styles.totalCard, { backgroundColor: "#fdecea", borderColor: "#f4c7c3" }]}>
-            <Text style={styles.totalLabel}>Wydatki</Text>
-            <Text style={[styles.totalValue, { color: EXPENSE_COLOR }]}>{formatPln(spent)}</Text>
+            <Text style={styles.totalLabel}>{t("Wydatki")}</Text>
+            <Text style={[styles.totalValue, { color: EXPENSE_COLOR }]}>{formatMoney(spent)}</Text>
           </View>
           <View style={[styles.totalCard, { backgroundColor: "#e8f5ee", borderColor: "#bfe0cc" }]}>
-            <Text style={styles.totalLabel}>Wpływy</Text>
-            <Text style={[styles.totalValue, { color: INCOME_COLOR }]}>{formatPln(incoming)}</Text>
+            <Text style={styles.totalLabel}>{t("Wpływy")}</Text>
+            <Text style={[styles.totalValue, { color: INCOME_COLOR }]}>{formatMoney(incoming)}</Text>
           </View>
         </View>
 
 
         {leftover == null ? (
-          <Text style={styles.summaryLine}>Stan konta ustawisz w Profilu</Text>
+          <Text style={styles.summaryLine}>{t("Stan konta ustawisz w Profilu")}</Text>
         ) : (
           <View style={[styles.totalCard, { flex: 0, backgroundColor: leftover < 0 ? "#fdecea" : surfaces.surface, borderColor: leftover < 0 ? "#f4c7c3" : surfaces.border }]}>
             <Text style={styles.totalLabel}>{leftoverLabel}</Text>
-            <Text style={[styles.totalValue, { color: leftover < 0 ? EXPENSE_COLOR : accent }]}>{formatPln(leftover)}</Text>
+            <Text style={[styles.totalValue, { color: leftover < 0 ? EXPENSE_COLOR : accent }]}>{formatMoney(leftover)}</Text>
           </View>
         )}
 
         {dayEntries.length === 0 ? (
-          <Text style={styles.empty}>Brak wydatków i wpływów w tym dniu</Text>
+          <Text style={styles.empty}>{t("Brak wydatków i wpływów w tym dniu")}</Text>
         ) : (
           <>
             {expenses.length > 0 ? (
               <View style={styles.section}>
                 <View style={styles.sectionHead}>
-                  <Text style={styles.sectionTitle}>Wydatki</Text>
+                  <Text style={styles.sectionTitle}>{t("Wydatki")}</Text>
                   <Text style={[styles.sectionCount, { color: EXPENSE_COLOR }]}>
                     {expenses.length}
                   </Text>
@@ -351,7 +368,7 @@ const ExpensesIndexScreen: React.FC = () => {
             {incomes.length > 0 ? (
               <View style={styles.section}>
                 <View style={styles.sectionHead}>
-                  <Text style={styles.sectionTitle}>Wpływy</Text>
+                  <Text style={styles.sectionTitle}>{t("Wpływy")}</Text>
                   <Text style={[styles.sectionCount, { color: INCOME_COLOR }]}>
                     {incomes.length}
                   </Text>
@@ -387,9 +404,9 @@ const ExpensesIndexScreen: React.FC = () => {
             <View accessibilityViewIsModal style={styles.formDialog}>
               <View style={styles.formHeader}>
                 <Text style={styles.formTitle}>
-                  {formType === "expense" ? "Nowy wydatek" : "Nowy wpływ"}
+                  {formType === "expense" ? t("Nowy wydatek") : t("Nowy wpływ")}
                 </Text>
-                <IconButton icon="close" size={25} accessibilityLabel="Zamknij" disabled={saving} onPress={resetForm} />
+                <IconButton icon="close" size={25} accessibilityLabel={t("Zamknij")} disabled={saving} onPress={resetForm} />
               </View>
               <ScrollView style={styles.formScroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
                 {isFamily ? (
@@ -397,8 +414,8 @@ const ExpensesIndexScreen: React.FC = () => {
                 ) : null}
                 <TextInput
                   mode="outlined"
-                  label="Kwota"
-                  placeholder="np. 45"
+                  label={t("Kwota")}
+                  placeholder="45"
                   value={amount}
                   onChangeText={setAmount}
                   keyboardType="decimal-pad"
@@ -418,7 +435,7 @@ const ExpensesIndexScreen: React.FC = () => {
                     }}
                   />
                 ) : (
-                  <TextInput mode="outlined" label="Nazwa (opcjonalnie)" value={name} onChangeText={setName} style={styles.input} />
+                  <TextInput mode="outlined" label={t("Nazwa (opcjonalnie)")} value={name} onChangeText={setName} style={styles.input} />
                 )}
                 <CategoryPicker type={formType} value={category} onChange={setCategory} />
                 {formType === "expense" ? (
@@ -426,7 +443,7 @@ const ExpensesIndexScreen: React.FC = () => {
                 ) : null}
               </ScrollView>
               <View style={[styles.formActions, { borderTopColor: surfaces.border }]}>
-                <Button mode="outlined" style={[styles.formButton, { borderColor: surfaces.border }]} contentStyle={styles.formButtonContent} onPress={resetForm} disabled={saving} textColor={accent}>Anuluj</Button>
+                <Button mode="outlined" style={[styles.formButton, { borderColor: surfaces.border }]} contentStyle={styles.formButtonContent} onPress={resetForm} disabled={saving} textColor={accent}>{t("Anuluj")}</Button>
                 <Button
                   mode="contained"
                   icon="check"
@@ -438,7 +455,7 @@ const ExpensesIndexScreen: React.FC = () => {
                   style={styles.formButton}
                   contentStyle={styles.formButtonContent}
                 >
-                  Zapisz
+                  {t("Zapisz")}
                 </Button>
               </View>
             </View>
@@ -461,10 +478,10 @@ const ExpensesIndexScreen: React.FC = () => {
       receipt={openReceipt}
       onClose={() => setOpenReceipt(null)}
       onDelete={(id) => {
-        Alert.alert("Usunąć paragon?", "Zdjęcie zniknie z wydatku i z zakładki Paragony.", [
-          { text: "Anuluj", style: "cancel" },
+        Alert.alert(t("Usunąć paragon?"), t("Zdjęcie zniknie z wydatku i z zakładki Paragony."), [
+          { text: t("Anuluj"), style: "cancel" },
           {
-            text: "Usuń",
+            text: t("Usuń"),
             style: "destructive",
             onPress: () => {
               setOpenReceipt(null);

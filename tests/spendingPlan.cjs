@@ -135,12 +135,21 @@ assert.equal(goalLimitScenario(0, null, 1000, 0, null, '2026-11-04').date, null)
 (async () => {
   let row = { id: 1, name: 'Test', account_type: 'personal', dailySaldo: 100, currency: 'PLN', wallet_balance: 1000, wallet_set_on: '2026-11-01', wallet_after_id: 0, wallet_recurring_month: null, wallet_history: '[]' };
   let sequence = 0;
+  const preferences = new Map();
   const profileDb = { getFirstAsync: async () => row, runAsync: async (sql, args) => {
+    if (sql.startsWith('INSERT INTO users')) {
+      const [name, account_type, dailySaldo, currency, wallet_balance, wallet_set_on, wallet_after_id, wallet_recurring_month, wallet_history] = args;
+      row = { id: row.id + 1, name, account_type, dailySaldo, currency, wallet_balance, wallet_set_on, wallet_after_id, wallet_recurring_month, wallet_history };
+      return { lastInsertRowId: row.id };
+    }
     assert.match(sql, /wallet_history = \?/);
-    row = { ...row, name: args[0], wallet_balance: args[3], wallet_set_on: args[4], wallet_after_id: args[5], wallet_history: args[7] };
+    row = { ...row, name: args[0], currency: args[3], wallet_balance: args[4], wallet_set_on: args[5], wallet_after_id: args[6], wallet_history: args[8] };
   } };
-  const { updateProfile } = load('src/db/profile.ts', {
-    '@react-native-async-storage/async-storage': { default: {} },
+  const { createProfile, updateProfile } = load('src/db/profile.ts', {
+    '@react-native-async-storage/async-storage': { __esModule: true, default: {
+      getItem: async key => preferences.get(key) ?? null,
+      setItem: async (key, value) => preferences.set(key, value),
+    } },
     'expo-crypto': { getRandomBytes: size => new Uint8Array(size).fill(++sequence) },
     './init': { getDb: async () => profileDb },
     './transactions': { listTransactions: async () => [entry({ id: 1, regular: false, type: 'expense', amount: 100, date: '2026-11-02' })] },
@@ -153,9 +162,15 @@ assert.equal(goalLimitScenario(0, null, 1000, 0, null, '2026-11-04').date, null)
   assert.equal(updated.walletHistory.length, 3, 'Saving the same balance is retained');
   assert.equal(updated.walletHistory[2].before, 1200);
   updated = await updateProfile(1, { name: 'New name' });
+  assert.equal(updated.currency, 'PLN', 'Unrelated updates preserve the currency');
   assert.equal(updated.walletHistory.length, 3, 'Unrelated updates do not add wallet records');
   updated = await updateProfile(1, { walletHistory: adjustments });
   assert.deepEqual(updated.walletHistory, adjustments, 'Cloud history restores without creating a manual correction');
+  const created = await createProfile({ name: 'New budget', accountType: 'business', currency: 'ALL', walletBalance: 1250 });
+  assert.equal(created.currency, 'ALL', 'Selected currency is persisted on creation');
+  assert.equal(created.walletBalance, 1250, 'Selecting a currency does not alter the initial balance');
+  const legacy = await createProfile({ name: 'Default budget', accountType: 'personal' });
+  assert.equal(legacy.currency, 'PLN', 'Callers without a currency retain the PLN default');
   const writes = [];
   const { updateMemberDailySaldo } = load('src/db/members.ts', {
     './init': { getDb: async () => ({ runAsync: async (sql, args) => writes.push({ sql, args }) }) },

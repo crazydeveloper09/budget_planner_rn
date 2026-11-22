@@ -11,6 +11,7 @@ const PBKDF2_ITERS = 120_000;
 
 export type BudgetPlaintext = {
   profile: {
+    currency?: string;
     name: string;
     accountType: AccountType;
     dailySaldo?: number;

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import React, { useCallback, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
 import { StyleSheet, View } from "react-native";
@@ -10,6 +11,7 @@ export default function ExpenseNameInput({ profileId, value, onChange, onSuggest
   onChange: (value: string) => void;
   onSuggest: (shop: Shop) => void;
 }) {
+  const t = useTranslation();
   const [focused, setFocused] = useState(false);
   const [accepted, setAccepted] = useState<string | null>(null);
   const [custom, setCustom] = useState<Shop[]>([]);
@@ -30,7 +32,7 @@ export default function ExpenseNameInput({ profileId, value, onChange, onSuggest
       <TextInput
         mode="outlined"
         style={styles.input}
-        label="Nazwa (opcjonalnie)"
+        label={t("Nazwa (opcjonalnie)")}
         value={value}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}

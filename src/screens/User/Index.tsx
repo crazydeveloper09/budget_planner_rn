@@ -1,3 +1,5 @@
+import { useLanguage } from "../../i18n/language";
+import { useTranslation } from "../../i18n/messages";
 import React, { useState } from "react";
 import {
   Alert,
@@ -22,10 +24,14 @@ import { getAccountTypeConfig } from "../../helpers/accountTypes";
 import { useAccent } from "../../contexts/ThemeContext";
 import { allocateGoalSavings } from "../../helpers/goalAllocation";
 import { dailyLimitAmount } from "../../helpers/dailyLeftover";
-import { formatPln, parseAmount } from "../../helpers/money";
+import { parseAmount } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 import { currentWallet } from "../../helpers/wallet";
 
 const UserIndexScreen: React.FC = () => {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const navigation = useNavigation();
   const { accent, surfaces } = useAccent();
   const {
@@ -65,7 +71,7 @@ const UserIndexScreen: React.FC = () => {
       Alert.alert(
         "Konto w chmurze",
         isFamily
-          ? "Najpierw zaloguj konto główne w ustawieniach, potem zaproś członka rodziny."
+          ? `Najpierw zaloguj konto główne w ustawieniach, potem zaproś członka rodziny.`
           : "Najpierw zaloguj konto główne w ustawieniach, potem zaproś pracownika."
       );
       return;
@@ -119,13 +125,13 @@ const UserIndexScreen: React.FC = () => {
           </Pressable>
         ) : null}
       </View>
-      <Text style={styles.meta}>{account?.title}</Text>
+      <Text style={styles.meta}>{account ? t(account.title) : null}</Text>
       {nameEditing && canAdmin ? (
         <View style={styles.nameForm}>
           <TextInput
             mode="outlined"
-            label={account?.nameLabel ?? "Nazwa"}
-            placeholder={account?.namePlaceholder}
+            label={t(account?.nameLabel ?? "Nazwa")}
+            placeholder={account ? t(account.namePlaceholder) : undefined}
             value={nameDraft}
             onChangeText={setNameDraft}
             style={styles.walletInput}
@@ -142,22 +148,22 @@ const UserIndexScreen: React.FC = () => {
             }}
             style={styles.walletSave}
           >
-            Zapisz {account?.nameLabel.toLowerCase() ?? "nazwę"}
+            {t("Zapisz")}
           </Button>
         </View>
       ) : null}
-      {loggedAs ? <Text style={styles.loggedAs}>Zalogowany jako {loggedAs}</Text> : null}
+      {loggedAs ? <Text style={styles.loggedAs}>{t("Zalogowany jako")}{" "}{loggedAs}</Text> : null}
 
       <View style={[styles.walletCard, { backgroundColor: surfaces.surface }]}>
         <View style={styles.walletHead}>
-          <Text style={styles.walletLabel}>Stan portfela</Text>
+          <Text style={styles.walletLabel}>{t("Stan portfela")}</Text>
           <View style={styles.walletActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Historia portfela" style={styles.walletIconButton} onPress={() => navigation.navigate("WalletHistory" as never)}><MaterialCommunityIcons name="history" size={22} color={accent} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t("Historia portfela")} style={styles.walletIconButton} onPress={() => navigation.navigate("WalletHistory" as never)}><MaterialCommunityIcons name="history" size={22} color={accent} /></Pressable>
           {canAdmin && wallet != null ? (
             <Pressable
               onPress={() => setWalletEditing((open) => !open)}
               accessibilityRole="button"
-              accessibilityLabel={walletEditing ? "Zamknij edycję stanu konta" : "Edytuj stan konta"}
+              accessibilityLabel={walletEditing ? t("Zamknij edycję stanu konta") : "Edytuj stan konta"}
               style={styles.walletIconButton}
             >
               <MaterialCommunityIcons
@@ -170,25 +176,25 @@ const UserIndexScreen: React.FC = () => {
           </View>
         </View>
         <Text style={[styles.walletValue, { color: accent }]}>
-          {wallet == null ? "Jeszcze nie ustawiony" : formatPln(wallet)}
+          {wallet == null ? "Jeszcze nie ustawiony" : formatMoney(wallet)}
         </Text>
         {profile?.walletSetOn ? (
           <Text style={styles.walletHint}>
             Ostatnia korekta:{" "}
             {(() => {
               const [year, month, day] = profile.walletSetOn.split("-").map(Number);
-              return new Date(year, month - 1, day).toLocaleDateString("pl-PL");
+              return new Date(year, month - 1, day).toLocaleDateString(locale);
             })()}
           </Text>
         ) : (
-          <Text style={styles.walletHint}>Podaj, ile masz teraz na koncie. Kolejne wydatki i wpływy same to ruszają.</Text>
+          <Text style={styles.walletHint}>{t("Podaj, ile masz teraz na koncie. Kolejne wydatki i wpływy same to ruszają.")}</Text>
         )}
         {showWalletForm ? (
           <>
             <TextInput
               mode="outlined"
-              label="Ustaw aktualny stan konta"
-              placeholder="np. 2450"
+              label={t("Ustaw aktualny stan konta")}
+              placeholder={t("np. 2450")}
               value={walletDraft}
               onChangeText={setWalletDraft}
               keyboardType="decimal-pad"
@@ -217,7 +223,7 @@ const UserIndexScreen: React.FC = () => {
               }}
               style={styles.walletSave}
             >
-              Zapisz stan konta
+              {t("Zapisz stan konta")}
             </Button>
           </>
         ) : null}
@@ -233,7 +239,7 @@ const UserIndexScreen: React.FC = () => {
           <MaterialCommunityIcons name="store-outline" size={28} color="#fff" />
         </View>
         <View style={styles.rankCopy}>
-          <Text style={styles.rankTitle}>Moje sklepy</Text>
+          <Text style={styles.rankTitle}>{t("Moje sklepy")}</Text>
           <Text style={styles.rankDeck}>Dodaj sklepy do podpowiedzi przy wpisywaniu wydatków</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
@@ -248,8 +254,8 @@ const UserIndexScreen: React.FC = () => {
           <MaterialCommunityIcons name="bank-outline" size={28} color="#fff" />
         </View>
         <View style={styles.rankCopy}>
-          <Text style={styles.rankTitle}>Kredyty i pożyczki</Text>
-          <Text style={styles.rankDeck}>Kalkulator i harmonogramy spłat</Text>
+          <Text style={styles.rankTitle}>{t("Kredyty i pożyczki")}</Text>
+          <Text style={styles.rankDeck}>{t("Kalkulator i harmonogramy spłat")}</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
       </Pressable>
@@ -263,8 +269,8 @@ const UserIndexScreen: React.FC = () => {
           <MaterialCommunityIcons name="piggy-bank-outline" size={28} color="#fff" />
         </View>
         <View style={styles.rankCopy}>
-          <Text style={styles.rankTitle}>{isFamily ? "Cel i oszczędności rodziny" : "Dzienny cel i oszczędności"}</Text>
-          <Text style={styles.rankDeck}>Ustaw limit i sprawdź, ile możesz odłożyć.</Text>
+          <Text style={styles.rankTitle}>{isFamily ? t("Cel i oszczędności rodziny") : t("Dzienny cel i oszczędności")}</Text>
+          <Text style={styles.rankDeck}>{t("Ustaw limit i sprawdź, ile możesz odłożyć.")}</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
       </Pressable>
@@ -278,7 +284,7 @@ const UserIndexScreen: React.FC = () => {
             <MaterialCommunityIcons name="trophy-outline" size={22} color="#fff" />
           </View>
           <View style={styles.rankCopy}>
-            <Text style={styles.rankTitle}>Ranking rodziny</Text>
+            <Text style={styles.rankTitle}>{t("Ranking rodziny")}</Text>
             <Text style={styles.rankDeck}>Medale, inflacja osobista i kto zjadł budżet.</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
@@ -292,7 +298,7 @@ const UserIndexScreen: React.FC = () => {
             <MaterialCommunityIcons name="chart-bar" size={22} color="#fff" />
           </View>
           <View style={styles.rankCopy}>
-            <Text style={styles.rankTitle}>Podsumowanie miesiąca</Text>
+            <Text style={styles.rankTitle}>{t("Podsumowanie miesiąca")}</Text>
             <Text style={styles.rankDeck}>Na co poszło najwięcej — i krótki werdykt.</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
@@ -340,9 +346,9 @@ const UserIndexScreen: React.FC = () => {
       ) : null}
 
       <RecurringEntriesEditor
-        title="Stałe wydatki"
-        addLabel="Dodaj stały wydatek"
-        emptyLabel="Nie dodano jeszcze stałych wydatków"
+        title={t("Stałe wydatki")}
+        addLabel={t("Dodaj stały wydatek")}
+        emptyLabel={t("Nie dodano jeszcze stałych wydatków")}
         kind="expense"
         items={recurringExpenses}
         entries={entries}
@@ -370,9 +376,9 @@ const UserIndexScreen: React.FC = () => {
       />
 
       <RecurringEntriesEditor
-        title="Stałe wpływy"
-        addLabel="Dodaj stały wpływ"
-        emptyLabel="Nie dodano jeszcze stałych wpływów"
+        title={t("Stałe wpływy")}
+        addLabel={t("Dodaj stały wpływ")}
+        emptyLabel={t("Nie dodano jeszcze stałych wpływów")}
         kind="income"
         items={recurringIncomes}
         members={members}

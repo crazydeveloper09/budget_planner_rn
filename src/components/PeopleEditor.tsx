@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import React, { useState } from "react";
 import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
@@ -5,10 +6,12 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAccent } from "../contexts/ThemeContext";
 import { CloudFamilyPerson } from "../api/types";
 import { AccountType, NewMember } from "../db/interfaces";
-import { formatPln, parseAmount } from "../helpers/money";
+import { parseAmount } from "../helpers/money";
+import { useMoney } from "../helpers/useMoney";
 
 type PeopleEditorProps = {
   accountType: Extract<AccountType, "family" | "business">;
+  currency?: string;
   people: NewMember[];
   onAdd: (person: NewMember) => void;
   onUpdateDailySaldo?: (index: number, amount: number) => Promise<void>;
@@ -22,6 +25,7 @@ type PeopleEditorProps = {
 
 export default function PeopleEditor({
   accountType,
+  currency,
   people,
   onAdd,
   onRemove,
@@ -32,6 +36,8 @@ export default function PeopleEditor({
   inviteInfo = [],
   onInvite,
 }: PeopleEditorProps) {
+  const t = useTranslation();
+  const { formatMoney } = useMoney(currency);
   const { accent, surfaces } = useAccent();
   const isFamily = accountType === "family";
   const [formOpen, setFormOpen] = useState(!collapseForm);
@@ -42,11 +48,11 @@ export default function PeopleEditor({
   const [savingLimit, setSavingLimit] = useState(false);
   const [salary, setSalary] = useState("");
 
-  const title = isFamily ? "Członkowie rodziny" : "Pracownicy";
-  const addLabel = isFamily ? "Dodaj członka rodziny" : "Dodaj pracownika";
+  const title = isFamily ? t("Członkowie rodziny") : t("Pracownicy");
+  const addLabel = isFamily ? t("Dodaj członka rodziny") : t("Dodaj pracownika");
   const emptyLabel = isFamily
-    ? "Nie dodano jeszcze członków rodziny"
-    : "Nie dodano jeszcze pracowników";
+    ? t("Nie dodano jeszcze członków rodziny")
+    : t("Nie dodano jeszcze pracowników");
 
   const resetForm = () => {
     setName("");
@@ -93,8 +99,8 @@ export default function PeopleEditor({
       <Modal visible={editingIndex !== null && !readOnly} transparent animationType="fade" onRequestClose={() => { if (!savingLimit) setEditingIndex(null); }}>
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: surfaces.surface }]}>
-            <Text style={styles.sectionTitle}>Dzienny limit: {editingIndex == null ? "" : people[editingIndex]?.name}</Text>
-            <TextInput mode="outlined" label="Dzienny limit" value={limitDraft} onChangeText={setLimitDraft} keyboardType="decimal-pad" disabled={savingLimit} style={styles.input} />
+            <Text style={styles.sectionTitle}>{t("Dzienny limit:")}{" "}{editingIndex == null ? "" : people[editingIndex]?.name}</Text>
+            <TextInput mode="outlined" label={t("Dzienny limit")} value={limitDraft} onChangeText={setLimitDraft} keyboardType="decimal-pad" disabled={savingLimit} style={styles.input} />
             <Button mode="contained" buttonColor={accent} loading={savingLimit} disabled={savingLimit || parseAmount(limitDraft) === null} onPress={async () => {
               const amount = parseAmount(limitDraft);
               if (editingIndex == null || amount == null || !onUpdateDailySaldo) return;
@@ -105,8 +111,8 @@ export default function PeopleEditor({
               } catch {
                 Alert.alert("Nie zapisano limitu", "Spróbuj ponownie.");
               } finally { setSavingLimit(false); }
-            }}>Zapisz limit</Button>
-            <Button disabled={savingLimit} onPress={() => setEditingIndex(null)}>Anuluj</Button>
+            }}>{t("Zapisz limit")}</Button>
+            <Button disabled={savingLimit} onPress={() => setEditingIndex(null)}>{t("Anuluj")}</Button>
           </View>
         </View>
       </Modal>
@@ -126,7 +132,7 @@ export default function PeopleEditor({
         <>
       <TextInput
         mode="outlined"
-        label="Imię"
+        label={t("Imię")}
         placeholder="np. Kasia"
         value={name}
         onChangeText={setName}
@@ -138,7 +144,7 @@ export default function PeopleEditor({
       {isFamily ? (
         <TextInput
           mode="outlined"
-          label="Dzienny limit"
+          label={t("Dzienny limit")}
           placeholder="np. 150"
           value={dailySaldo}
           onChangeText={setDailySaldo}
@@ -150,7 +156,7 @@ export default function PeopleEditor({
       ) : (
         <TextInput
           mode="outlined"
-          label="Wypłata"
+          label={t("Wypłata")}
           placeholder="np. 6800"
           value={salary}
           onChangeText={setSalary}
@@ -184,12 +190,12 @@ export default function PeopleEditor({
                 <Text style={styles.personName}>{person.name}</Text>
                 {isFamily ? (
                   <Text style={styles.personMeta}>
-                    Limit {formatPln(person.dailySaldo ?? 0)} / dzień
+                    {t("Limit")}{" "}{formatMoney(person.dailySaldo ?? 0)}{" "}{t("/ dzień")}{" "}
                     {cloud?.linked ? " · ma konto" : cloud?.inviteCode ? ` · kod ${cloud.inviteCode}` : ""}
                   </Text>
                 ) : (
                   <Text style={styles.personMeta}>
-                    Wypłata {formatPln(person.salary ?? 0)}
+                    {t("Wypłata")}{" "}{formatMoney(person.salary ?? 0)}
                     {cloud?.linked ? " · ma konto" : cloud?.inviteCode ? ` · kod ${cloud.inviteCode}` : ""}
                   </Text>
                 )}

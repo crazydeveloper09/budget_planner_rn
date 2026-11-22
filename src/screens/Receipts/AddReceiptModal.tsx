@@ -1,3 +1,5 @@
+import { useLanguage } from "../../i18n/language";
+import { useTranslation } from "../../i18n/messages";
 import { useBudgetGuard } from "../../components/useBudgetGuard";
 import React, { useMemo, useState } from "react";
 import {
@@ -21,7 +23,8 @@ import { useFinance } from "../../contexts/FinanceContext";
 import { useProfile } from "../../contexts/ProfileContext";
 import { useAccent } from "../../contexts/ThemeContext";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
-import { formatPln, parseAmount } from "../../helpers/money";
+import { parseAmount } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 import { remainingAfterDay } from "../../helpers/wallet";
 import { ownerLabel } from "../../helpers/owners";
 import { Receipt } from "../../db/interfaces";
@@ -32,9 +35,9 @@ type AddReceiptModalProps = {
   receipt?: Receipt;
 };
 
-function formatDay(iso: string) {
+function formatDay(iso: string, locale: string) {
   const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("pl-PL", {
+  return new Date(year, month - 1, day).toLocaleDateString(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -42,6 +45,9 @@ function formatDay(iso: string) {
 }
 
 const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, receipt }) => {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const { accent, surfaces } = useAccent();
   const { confirmIfOverBudget, budgetGuardModal } = useBudgetGuard();
   const { profile, members } = useProfile();
@@ -110,7 +116,7 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
       } else if (linkId !== null) {
         const entry = dayExpenses.find((item) => item.id === linkId);
         if (!entry) {
-          Alert.alert("Wydatek", "Wybierz wydatek z listy albo dodaj nowy.");
+          Alert.alert(t("Wydatek"), "Wybierz wydatek z listy albo dodaj nowy.");
           return;
         }
         await addReceiptsToEntry(entry, uris);
@@ -154,8 +160,8 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
       <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View style={styles.head}>
-          <Text style={styles.title}>{receipt ? "Edytuj paragon" : "Nowy paragon"}</Text>
-          <Pressable onPress={close} disabled={saving} hitSlop={8} accessibilityLabel="Zamknij">
+          <Text style={styles.title}>{receipt ? t("Edytuj paragon") : "Nowy paragon"}</Text>
+          <Pressable onPress={close} disabled={saving} hitSlop={8} accessibilityLabel={t("Zamknij")}>
             <MaterialCommunityIcons name="close" size={22} color="#6b5f6a" />
           </Pressable>
         </View>
@@ -167,10 +173,10 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
           {!receipt ? (
             <>
               <ReceiptAttach uris={uris} onChange={setUris} />
-              <Text style={styles.fieldLabel}>Sposób zapisu</Text>
+              <Text style={styles.fieldLabel}>{t("Sposób zapisu")}</Text>
               {[
                 { value: false, label: "W planie wydatków" },
-                { value: true, label: "Poza planem wydatków" },
+                { value: true, label: t("Poza planem wydatków") },
               ].map((option) => (
                 <Pressable
                   key={String(option.value)}
@@ -191,13 +197,13 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
               {standalone ? <Text style={styles.fieldLabel}>Paragon zostanie zapisany bez dodawania wydatku i zmiany budżetu.</Text> : null}
             </>
           ) : null}
-          <Text style={styles.fieldLabel}>Data</Text>
+          <Text style={styles.fieldLabel}>{t("Data")}</Text>
           <Pressable
             onPress={() => setDateOpen(true)}
             style={[styles.dateBtn, { borderColor: surfaces.border, backgroundColor: surfaces.surface }]}
           >
             <MaterialCommunityIcons name="calendar" size={18} color={accent} />
-            <Text style={styles.dateBtnText}>{formatDay(date)}</Text>
+            <Text style={styles.dateBtnText}>{formatDay(date, locale)}</Text>
           </Pressable>
 
           {!standalone && dayExpenses.length > 0 ? (
@@ -211,7 +217,7 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
                   linkId === null && { borderColor: accent, backgroundColor: surfaces.surfaceStrong },
                 ]}
               >
-                <Text style={[styles.linkChipText, linkId === null && { color: accent }]}>Nowy wydatek</Text>
+                <Text style={[styles.linkChipText, linkId === null && { color: accent }]}>{t("Nowy wydatek")}</Text>
               </Pressable>
               {dayExpenses.map((item) => (
                 <Pressable
@@ -227,7 +233,7 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
                     style={[styles.linkChipText, linkId === item.id && { color: accent }]}
                     numberOfLines={1}
                   >
-                    {item.name || item.category} · {formatPln(item.amount)}
+                    {item.name || t(item.category)} · {formatMoney(item.amount)}
                   </Text>
                 </Pressable>
               ))}
@@ -241,7 +247,7 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
               ) : null}
               <TextInput
                 mode="outlined"
-                label="Kwota"
+                label={t("Kwota")}
                 placeholder="np. 45"
                 value={amount}
                 onChangeText={setAmount}
@@ -252,7 +258,7 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
               />
               <TextInput
                 mode="outlined"
-                label="Nazwa (opcjonalnie)"
+                label={t("Nazwa (opcjonalnie)")}
                 placeholder="np. Lidl"
                 value={name}
                 onChangeText={setName}
@@ -272,7 +278,7 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
             textColor="#fff"
             style={styles.save}
           >
-            Zapisz paragon
+            {t("Zapisz paragon")}
           </Button>
         </ScrollView>
         <DateTimePickerModal
@@ -285,8 +291,8 @@ const AddReceiptModal: React.FC<AddReceiptModalProps> = ({ visible, onClose, rec
             setDateOpen(false);
           }}
           onCancel={() => setDateOpen(false)}
-          confirmTextIOS="Wybierz"
-          cancelTextIOS="Anuluj"
+          locale={locale} confirmTextIOS={t("Wybierz")}
+          cancelTextIOS={t("Anuluj")}
         />
       {budgetGuardModal}
     </KeyboardAvoidingView>

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { View, StyleSheet } from "react-native";
 import { useAccent } from "../contexts/ThemeContext";
@@ -8,6 +9,7 @@ import { getStackScreenOptions } from "./stackOptions";
 const Stack = createNativeStackNavigator();
 
 const ExpensesNavigator = () => {
+  const t = useTranslation();
   const { accent } = useAccent();
   return (
     <View style={styles.root}>
@@ -15,7 +17,7 @@ const ExpensesNavigator = () => {
         <Stack.Screen
           name="Expenses Index"
           component={ExpensesIndexScreen}
-          options={{ headerTitle: "Historia wydatków" }}
+          options={{ headerTitle: t("Historia wydatków") }}
         />
       </Stack.Navigator>
     </View>

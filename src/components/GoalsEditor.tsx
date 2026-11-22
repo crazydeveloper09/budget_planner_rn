@@ -1,3 +1,5 @@
+import { useLanguage } from "../i18n/language";
+import { useTranslation } from "../i18n/messages";
 import GoalCategoryPicker, { goalCategoryIcon } from "./GoalCategoryPicker";
 import GoalPriorityPicker from "./GoalPriorityPicker";
 import { orderedGoals } from "../helpers/goalAllocation";
@@ -9,7 +11,8 @@ import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { useAccent } from "../contexts/ThemeContext";
 import { Goal } from "../db/interfaces";
 import { parsePickedDate, toIsoDate } from "../helpers/dates";
-import { formatPln, parseAmount } from "../helpers/money";
+import { parseAmount } from "../helpers/money";
+import { useMoney } from "../helpers/useMoney";
 
 type GoalsEditorProps = {
   items: Goal[];
@@ -24,11 +27,10 @@ type GoalsEditorProps = {
   onRemove: (id: string) => void;
 };
 
-function formatDeadline(value: string | null) {
-  if (!value) return null;
+function formatDeadline(value: string, locale: string) {
   const [year, month, day] = value.split("-").map(Number);
   if (!year || !month || !day) return value;
-  return new Date(year, month - 1, day).toLocaleDateString("pl-PL");
+  return new Date(year, month - 1, day).toLocaleDateString(locale);
 }
 
 export default function GoalsEditor({
@@ -39,6 +41,9 @@ export default function GoalsEditor({
   onRemove,
   onOpen,
 }: GoalsEditorProps) {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const { accent, surfaces } = useAccent();
   const [formOpen, setFormOpen] = useState(false);
   const [priority, setPriority] = useState(2);
@@ -80,7 +85,7 @@ export default function GoalsEditor({
   return (
     <View style={styles.wrap}>
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Cele</Text>
+        <Text style={styles.sectionTitle}>{t("Cele")}</Text>
         {readOnly ? null : (
           <Pressable
             onPress={() => {
@@ -100,8 +105,8 @@ export default function GoalsEditor({
           <GoalPriorityPicker value={priority} onChange={setPriority} />
           <TextInput
             mode="outlined"
-            label="Nazwa celu"
-            placeholder="np. Wakacje, nowy laptop"
+            label={t("Nazwa celu")}
+            placeholder={t("np. Wakacje, nowy laptop")}
             value={title}
             onChangeText={setTitle}
             style={styles.input}
@@ -110,8 +115,8 @@ export default function GoalsEditor({
           />
           <TextInput
             mode="outlined"
-            label="Kwota docelowa"
-            placeholder="np. 4000"
+            label={t("Kwota docelowa")}
+            placeholder="4000"
             value={target}
             onChangeText={setTarget}
             keyboardType="decimal-pad"
@@ -121,8 +126,8 @@ export default function GoalsEditor({
           />
           <TextInput
             mode="outlined"
-            label="Dodatkowo odłożone"
-            placeholder="np. 500"
+            label={t("Dodatkowo odłożone")}
+            placeholder="500"
             value={saved}
             onChangeText={setSaved}
             keyboardType="decimal-pad"
@@ -130,11 +135,11 @@ export default function GoalsEditor({
             outlineColor="#d7c8d3"
             activeOutlineColor={accent}
           />
-          <Text style={styles.hint}>Niewykorzystany limit trafia do celów według priorytetu i kolejności dodania.</Text>
+          <Text style={styles.hint}>{t("Niewykorzystany limit trafia do celów według priorytetu i kolejności dodania.")}</Text>
           <Pressable onPress={() => setDateOpen(true)} style={styles.deadlineRow}>
             <MaterialCommunityIcons name="calendar-outline" size={20} color={accent} />
             <Text style={styles.deadlineText}>
-              {deadline ? `Termin: ${formatDeadline(deadline)}` : "Termin (opcjonalnie)"}
+              {deadline ? t("Termin: {date}", { date: formatDeadline(deadline, locale) }) : t("Termin (opcjonalnie)")}
             </Text>
             {deadline ? (
               <Pressable
@@ -155,8 +160,8 @@ export default function GoalsEditor({
             }}
             onCancel={() => setDateOpen(false)}
             confirmTextIOS="OK"
-            cancelTextIOS="Anuluj"
-            locale="pl-PL"
+            cancelTextIOS={t("Anuluj")}
+            locale={locale}
           />
           <Button
             mode="contained"
@@ -166,14 +171,14 @@ export default function GoalsEditor({
             onPress={submit}
             style={styles.addButton}
           >
-            Dodaj cel
+            {t("Dodaj cel")}
           </Button>
         </>
       ) : null}
 
       {items.length === 0 && !formOpen ? (
         <Text style={styles.empty}>
-          Nie dodano jeszcze celów — np. wakacje albo poduszka bezpieczeństwa. Niewykorzystany dzienny limit dzielimy według priorytetu i kolejności dodania.
+          {t("Nie dodano jeszcze celów — np. wakacje albo poduszka bezpieczeństwa. Niewykorzystany dzienny limit dzielimy według priorytetu i kolejności dodania.")}
         </Text>
       ) : (
         <View style={styles.list}>
@@ -189,19 +194,19 @@ export default function GoalsEditor({
                     <MaterialCommunityIcons name={goalCategoryIcon(item.category)} size={21} color={accent} />
                     <Text style={[styles.personName, { flex: 1 }]}>{item.title}</Text>
                     <View style={styles.rowActions}>
-                      {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={"Zobacz plan celu: " + item.title} onPress={() => onOpen(item.id)} style={styles.iconButton}><MaterialCommunityIcons name="clipboard-text-outline" size={22} color={accent} /></Pressable> : null}
+                      {onOpen ? <Pressable accessibilityRole="button" accessibilityLabel={t("Zobacz plan celu: {name}", { name: item.title })} onPress={() => onOpen(item.id)} style={styles.iconButton}><MaterialCommunityIcons name="clipboard-text-outline" size={22} color={accent} /></Pressable> : null}
                       {readOnly ? null : (
                         <>
                           <Pressable
                             onPress={() => {
-                              Alert.alert("Usunąć cel?", item.title, [
-                                { text: "Anuluj", style: "cancel" },
-                                { text: "Usuń", style: "destructive", onPress: () => onRemove(item.id) },
+                              Alert.alert(t("Usunąć cel?"), item.title, [
+                                { text: t("Anuluj"), style: "cancel" },
+                                { text: t("Usuń"), style: "destructive", onPress: () => onRemove(item.id) },
                               ]);
                             }}
                             style={styles.iconButton}
                             accessibilityRole="button"
-                            accessibilityLabel={"Usuń cel: " + item.title}
+                            accessibilityLabel={t("Usuń cel: {name}", { name: item.title })}
                           >
                             <MaterialCommunityIcons name="close-circle" size={22} color="#9a8a96" />
                           </Pressable>
@@ -210,11 +215,11 @@ export default function GoalsEditor({
                     </View>
                   </View>
                   <Text style={styles.personMeta}>
-                    {formatPln(saved)} z {formatPln(item.targetAmount)}
-                    {item.deadline ? ` · do ${formatDeadline(item.deadline)}` : ""}
+                    {t("{saved} z {target}", { saved: formatMoney(saved), target: formatMoney(item.targetAmount) })}
+                    {item.deadline ? ` · ${t("do {date}", { date: formatDeadline(item.deadline, locale) })}` : ""}
                   </Text>
                   {fromDays > 0 ? (
-                    <Text style={styles.personMeta}>w tym {formatPln(fromDays)} z dziennych limitów</Text>
+                    <Text style={styles.personMeta}>{t("w tym {amount} z dziennych limitów", { amount: formatMoney(fromDays) })}</Text>
                   ) : null}
                   <View style={[styles.track, { backgroundColor: surfaces.border }]}>
                     <View

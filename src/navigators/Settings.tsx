@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { View, StyleSheet } from "react-native";
 import { useAccent } from "../contexts/ThemeContext";
@@ -9,6 +10,7 @@ import { getStackScreenOptions } from "./stackOptions";
 const Stack = createNativeStackNavigator();
 
 const SettingsNavigator = () => {
+  const t = useTranslation();
   const { accent } = useAccent();
   return (
     <View style={styles.root}>
@@ -16,12 +18,12 @@ const SettingsNavigator = () => {
         <Stack.Screen
           name="Settings Index"
           component={SettingsIndexScreen}
-          options={{ headerTitle: "Ustawienia" }}
+          options={{ headerTitle: t("Ustawienia") }}
         />
         <Stack.Screen
           name="Privacy"
           component={PrivacyScreen}
-          options={{ headerTitle: "Polityka prywatności" }}
+          options={{ headerTitle: t("Polityka prywatności") }}
         />
       </Stack.Navigator>
     </View>

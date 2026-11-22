@@ -61,7 +61,8 @@ function pick(list: string[], salt: number) {
 export function personalSpendComment(
   categories: CategorySpend[],
   totalExpenses: number,
-  monthKey: string
+  monthKey: string,
+  formatMoney = formatPln
 ): string {
   if (totalExpenses <= 0 || categories.length === 0) {
     return "Ten miesiąc jak poniedziałek bez kawy: cicho, tanio i trochę podejrzanie.";
@@ -73,7 +74,7 @@ export function personalSpendComment(
   const base = pick(BY_CATEGORY[top.label] ?? BY_CATEGORY.Inne, salt);
 
   if (share >= 0.55) {
-    return `${base} ${top.label} to ${Math.round(share * 100)}% wydatków (${formatPln(top.amount)}). Reszta kategorii może iść na kawę pocieszenia.`;
+    return `${base} ${top.label} to ${Math.round(share * 100)}% wydatków (${formatMoney(top.amount)}). Reszta kategorii może iść na kawę pocieszenia.`;
   }
   if (categories.length >= 2 && categories[1].amount > 0) {
     const second = categories[1];
@@ -83,7 +84,7 @@ export function personalSpendComment(
     if (top.label === "Rozrywka" && second.label === "Jedzenie") {
       return "Najpierw klimat, potem kanapka. Portfel widział ten scenariusz.";
     }
-    return `${base} Tuż za tym: ${second.label.toLowerCase()} (${formatPln(second.amount)}).`;
+    return `${base} Tuż za tym: ${second.label.toLowerCase()} (${formatMoney(second.amount)}).`;
   }
-  return `${base} Łącznie ${formatPln(totalExpenses)} — i tak to się ułożyło.`;
+  return `${base} Łącznie ${formatMoney(totalExpenses)} — i tak to się ułożyło.`;
 }

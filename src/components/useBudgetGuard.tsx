@@ -1,3 +1,5 @@
+import { useTranslation } from "../i18n/messages";
+import { useLanguage } from "../i18n/language";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { getCategoryOption } from "../helpers/categories";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -9,12 +11,15 @@ import { useProfile } from "../contexts/ProfileContext";
 import { useFinance } from "../contexts/FinanceContext";
 import { useAccent } from "../contexts/ThemeContext";
 import { expenseOutlook } from "../helpers/goalPlan";
-import { formatPln } from "../helpers/money";
-import { toIsoDate } from "../helpers/dates";
+import { useMoney } from "../helpers/useMoney";
+import { parsePickedDate, toIsoDate } from "../helpers/dates";
 import { upcomingLoanExpenses } from "../helpers/loans";
 
 type Request = { remaining: number | null; amount: number; isExpense: boolean; title?: string; category?: string; date?: string; excludeEntryId?: number; onReschedule?: (date: string) => void };
 export function useBudgetGuard() {
+  const t = useTranslation();
+  const { locale } = useLanguage();
+  const { formatMoney } = useMoney();
   const { profile, members, addGoal } = useProfile();
   const { entries, loans } = useFinance();
   const { accent, surfaces } = useAccent();
@@ -48,16 +53,16 @@ export function useBudgetGuard() {
     ];
     return expenseOutlook(profile, members, forecastEntries, request.amount, today, request.date);
   }, [request, profile, members, entries, loans]);
-  const displayDate = (date: string) => date.split("-").reverse().join(".");
+  const displayDate = (date: string) => parsePickedDate(date).toLocaleDateString(locale);
   const shortage = Math.max(0, (request?.amount ?? 0) - (request?.remaining ?? 0));
   const saveAsGoal = async () => {
     if (!request || saving) return;
     setSaving(true);
     try {
-      await addGoal({ title: request.title || "Planowany wydatek", targetAmount: request.amount, savedAmount: 0, deadline: null });
+      await addGoal({ title: request.title || t("Zaplanowany wydatek"), targetAmount: request.amount, savedAmount: 0, deadline: null });
       finish(false);
-      Alert.alert("Dodano cel", "Znajdziesz go w profilu. Otwórz jego plan, aby sprawdzić możliwości oszczędzania.");
-    } catch { Alert.alert("Nie dodano celu", "Spróbuj ponownie."); }
+      Alert.alert(t("Dodano cel"), t("Znajdziesz go w profilu. Otwórz jego plan, aby sprawdzić możliwości oszczędzania."));
+    } catch { Alert.alert(t("Nie dodano celu"), t("Spróbuj ponownie.")); }
     finally { setSaving(false); }
   };
   const action = (icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"], title: string, subtitle: string, onPress: () => void, green = false, loading = false) => <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: saving, busy: loading }} disabled={saving} onPress={onPress} style={({ pressed }) => [styles.action, { backgroundColor: green ? "#e3f3e5" : surfaces.surfaceStrong, opacity: saving && !loading ? 0.5 : pressed ? 0.75 : 1 }]}>
@@ -68,36 +73,38 @@ export function useBudgetGuard() {
   const modal = <Modal visible={request != null} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!saving) finish(false); }}>
     <SafeAreaView style={styles.overlay} edges={["top", "bottom", "left", "right"]}>
       <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: surfaces.surface }]}>
-        <IconButton icon="close" size={25} iconColor="#21112d" accessibilityLabel="Zamknij" disabled={saving} onPress={() => finish(false)} style={styles.close} />
+        <IconButton icon="close" size={25} iconColor="#21112d" accessibilityLabel={t("Zamknij")} disabled={saving} onPress={() => finish(false)} style={styles.close} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} bounces={false}>
           <View style={[styles.illustration, { backgroundColor: surfaces.surfaceStrong }]}>
             <MaterialCommunityIcons name="cart-outline" size={53} color={accent} />
             <View style={styles.alertBadge}><MaterialCommunityIcons name="exclamation" size={22} color="#fff" /></View>
           </View>
-          <Text style={styles.title}>Wydatek przekracza{ '\n' }Twój aktualny budżet</Text>
-          <Text style={styles.intro}>Brakuje Ci <Text style={styles.bold}>{formatPln(shortage)}</Text>, aby zrealizować ten wydatek{request?.date ? " w dniu " + displayDate(request.date) : " dzisiaj"}.</Text>
+          <Text style={styles.title}>{t("Wydatek przekracza Twój aktualny budżet")}</Text>
+          <Text style={styles.intro}>{request?.date
+            ? t("Do realizacji wydatku w dniu {date} brakuje {amount}.", { date: displayDate(request.date), amount: formatMoney(shortage) })
+            : t("Do realizacji wydatku dzisiaj brakuje {amount}.", { amount: formatMoney(shortage) })}</Text>
           <View style={[styles.expense, { borderColor: surfaces.border }]}>
             <View style={[styles.expenseIcon, { backgroundColor: surfaces.surfaceStrong }]}><MaterialCommunityIcons name={getCategoryOption(request?.category ?? "", "expense")?.icon ?? "shopping-outline"} size={30} color={accent} /></View>
-            <View style={styles.copy}><Text style={styles.actionTitle}>{request?.title || "Planowany wydatek"}</Text><Text style={[styles.amount, { color: accent }]}>{formatPln(request?.amount ?? 0)}</Text></View>
+            <View style={styles.copy}><Text style={styles.actionTitle}>{request?.title || t("Zaplanowany wydatek")}</Text><Text style={[styles.amount, { color: accent }]}>{formatMoney(request?.amount ?? 0)}</Text></View>
           </View>
           <View style={[styles.forecast, { backgroundColor: surfaces.surfaceStrong }]}>
-            <View style={styles.forecastTop}><MaterialCommunityIcons name="calendar-check-outline" size={23} color={accent} /><Text style={styles.forecastLabel}>{outlook?.date ? "Pierwszy możliwy termin zakupu" : "Brak terminu bez niedoboru"}</Text></View>
+            <View style={styles.forecastTop}><MaterialCommunityIcons name="calendar-check-outline" size={23} color={accent} /><Text style={styles.forecastLabel}>{t(outlook?.date ? "Pierwszy możliwy termin zakupu" : "Brak terminu bez niedoboru")}</Text></View>
             {outlook?.date ? <View style={[styles.datePanel, { backgroundColor: surfaces.surface }]}>
               <Text style={[styles.dateText, { color: accent }]}>{displayDate(outlook.date)}</Text>
-              <Text style={styles.dateCountdown}>{outlook.days === 0 ? "Już dzisiaj" : outlook.days === 1 ? "Za 1 dzień" : "Za " + outlook.days + " dni"}</Text>
+              <Text style={styles.dateCountdown}>{outlook.days === 0 ? t("Już dzisiaj") : outlook.days === 1 ? t("Za 1 dzień") : t("Za {count} dni", { count: outlook.days ?? 0 })}</Text>
             </View> : null}
-            <Text style={styles.forecastExplanation}>{outlook?.date ? "Według prognozy zakup w tym dniu nie spowoduje niedoboru przez kolejne 12 miesięcy. To szacunek, nie gwarancja." : "Przy obecnym planie nie znajdujemy terminu zakupu bez późniejszych niedoborów w najbliższych 365 dniach."}</Text>
+            <Text style={styles.forecastExplanation}>{t(outlook?.date ? "Według prognozy zakup w tym dniu nie spowoduje niedoboru przez kolejne 12 miesięcy. To szacunek, nie gwarancja." : "Przy obecnym planie nie znajdujemy terminu zakupu bez późniejszych niedoborów w najbliższych 365 dniach.")}</Text>
           </View>
-          {outlook?.cashDate && outlook.riskDate ? <View style={styles.riskBox}><Text style={styles.riskTitle}>Chwilowo wystarczy, ale później zabraknie</Text><Text style={styles.riskText}>Saldo pokryje zakup {displayDate(outlook.cashDate)}, jednak od {displayDate(outlook.riskDate)} prognoza po zakupie pokazuje niedobór. Największy: {formatPln(outlook.shortfall)}. Może to wymagać ograniczenia wydatków lub zadłużenia.</Text></View> : null}
-          <Text style={styles.sectionTitle}>Co chcesz zrobić?</Text>
+          {outlook?.cashDate && outlook.riskDate ? <View style={styles.riskBox}><Text style={styles.riskTitle}>{t("Chwilowo wystarczy, ale później zabraknie")}</Text><Text style={styles.riskText}>{t("Saldo pokryje zakup {cashDate}, jednak od {riskDate} prognoza po zakupie pokazuje niedobór. Największy: {amount}. Może to wymagać ograniczenia wydatków lub zadłużenia.", { cashDate: displayDate(outlook.cashDate), riskDate: displayDate(outlook.riskDate), amount: formatMoney(outlook.shortfall) })}</Text></View> : null}
+          <Text style={styles.sectionTitle}>{t("Co chcesz zrobić?")}</Text>
           <View style={styles.actions}>
-            {action("bullseye-arrow", "Zapisz jako cel", "Zacznij odkładać na ten wydatek.", () => { void saveAsGoal(); }, true, saving)}
-            {outlook?.date && request?.onReschedule ? action("calendar-arrow-right", "Wybierz termin bez niedoboru", "Przesuń wydatek na proponowany dzień.", () => { if (outlook.date) request.onReschedule?.(outlook.date); finish(false); }) : null}
-            {action("pencil-outline", "Wróć do edycji kwoty", "Zmień kwotę wydatku.", () => finish(false))}
+            {action("bullseye-arrow", t("Zapisz jako cel"), t("Zacznij odkładać na ten wydatek."), () => { void saveAsGoal(); }, true, saving)}
+            {outlook?.date && request?.onReschedule ? action("calendar-arrow-right", t("Wybierz termin bez niedoboru"), t("Przesuń wydatek na proponowany dzień."), () => { if (outlook.date) request.onReschedule?.(outlook.date); finish(false); }) : null}
+            {action("pencil-outline", t("Wróć do edycji kwoty"), t("Zmień kwotę wydatku."), () => finish(false))}
           </View>
           <View style={[styles.override, { borderTopColor: surfaces.border }]}>
-            <Button mode="outlined" icon="alert-outline" style={[styles.overrideButton, { borderColor: accent }]} contentStyle={styles.overrideContent} textColor={accent} disabled={saving} onPress={() => finish(true)}>Zapisz mimo niedoboru</Button>
-            <Text style={styles.overrideHint}>Na wybrany dzień zabraknie {formatPln(shortage)}. Zapisanie operacji nie zapewnia jej finansowania.</Text>
+            <Button mode="outlined" icon="alert-outline" style={[styles.overrideButton, { borderColor: accent }]} contentStyle={styles.overrideContent} textColor={accent} disabled={saving} onPress={() => finish(true)}>{t("Zapisz mimo niedoboru")}</Button>
+            <Text style={styles.overrideHint}>{t("Na wybrany dzień zabraknie {amount}. Zapisanie operacji nie zapewnia jej finansowania.", { amount: formatMoney(shortage) })}</Text>
           </View>
         </ScrollView>
       </View>
@@ -115,7 +122,6 @@ const styles = StyleSheet.create({
   alertBadge: { position: "absolute", right: -1, top: 0, width: 29, height: 29, borderRadius: 15, backgroundColor: "#df355f", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#fff" },
   title: { fontFamily: "MontserratSemiBold", fontSize: 23, lineHeight: 30, textAlign: "center", color: "#21112d" },
   intro: { fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 21, textAlign: "center", color: "#62586a", marginBottom: 3 },
-  bold: { fontFamily: "MontserratSemiBold", color: "#21112d" },
   expense: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 15, padding: 9 },
   expenseIcon: { width: 52, height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   copy: { flex: 1, gap: 3 },

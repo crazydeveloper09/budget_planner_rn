@@ -12,6 +12,7 @@ import { ThemeProvider } from './src/contexts/ThemeContext';
 import ChatPushListener from './src/notifications/ChatPushListener';
 import { navigationRef } from './src/navigators/navigationRef';
 import RootNavigator from './src/navigators/Root';
+import LanguageProvider from './src/i18n/LanguageProvider';
 
 export default function App() {
   useFonts({
@@ -36,10 +37,12 @@ export default function App() {
               <ProfileProvider>
                 <FinanceProvider>
                   <ChatProvider>
-                    <NavigationContainer ref={navigationRef}>
-                      <ChatPushListener />
-                      <RootNavigator />
-                    </NavigationContainer>
+                    <LanguageProvider>
+                      <NavigationContainer ref={navigationRef}>
+                        <ChatPushListener />
+                        <RootNavigator />
+                      </NavigationContainer>
+                    </LanguageProvider>
                   </ChatProvider>
                 </FinanceProvider>
               </ProfileProvider>

@@ -1,23 +1,30 @@
+import { useTranslation } from "../../i18n/messages";
 import React, { useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useChat } from "../../contexts/ChatContext";
+import { useProfile } from "../../contexts/ProfileContext";
 import { useAccent } from "../../contexts/ThemeContext";
+import { defaultChatTopics } from "../../db/chat";
+import type { ChatStackParams } from "../../navigators/Chat";
 
-const TopicsScreen: React.FC = () => {
-  const navigation = useNavigation();
+const TopicsScreen: React.FC<NativeStackScreenProps<ChatStackParams, "ChatTopics">> = ({ navigation }) => {
+  const t = useTranslation();
   const { accent, surfaces } = useAccent();
   const { topics, messages, addTopic } = useChat();
+  const { profile } = useProfile();
+  const defaults = defaultChatTopics(profile?.accountType ?? "family");
   const [title, setTitle] = useState("");
   const [formOpen, setFormOpen] = useState(false);
 
   const lastPreview = (topicId: string) => {
     const last = [...messages].reverse().find((item) => item.topicId === topicId);
-    if (!last) return "Jeszcze cisza. Napisz pierwsze zdanie.";
+    if (!last) return t("Jeszcze cisza. Napisz pierwsze zdanie.");
     if (last.plan) {
-      return last.plan.type === "expense" ? `Zaplanowany wydatek · ${last.plan.category}` : `Zaplanowany wpływ · ${last.plan.category}`;
+      const kind = t(last.plan.type === "expense" ? "Zaplanowany wydatek" : "Zaplanowany wpływ");
+      return `${kind} · ${t(last.plan.category)}`;
     }
     return last.body;
   };
@@ -25,7 +32,7 @@ const TopicsScreen: React.FC = () => {
   const onAdd = async () => {
     const created = await addTopic(title);
     if (!created) {
-      Alert.alert("Nazwa tematu", "Podaj przynajmniej dwa znaki.");
+      Alert.alert(t("Nazwa tematu"), t("Podaj przynajmniej dwa znaki."));
       return;
     }
     setTitle("");
@@ -40,12 +47,12 @@ const TopicsScreen: React.FC = () => {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
     >
-      <Text style={styles.deck}>Rozmowy w wątkach. Z czatu od razu wrzucisz wydatek albo wpływ do budżetu.</Text>
+      <Text style={styles.deck}>{t("Rozmowy w wątkach. Z czatu od razu wrzucisz wydatek albo wpływ do budżetu.")}</Text>
       {topics.map((topic) => (
         <Pressable
           key={topic.id}
           onPress={() =>
-            navigation.navigate("ChatThread" as never, { topicId: topic.id, title: topic.title } as never)
+            navigation.navigate("ChatThread", { topicId: topic.id, title: topic.title })
           }
           style={[styles.card, { backgroundColor: surfaces.surface }]}
         >
@@ -53,7 +60,9 @@ const TopicsScreen: React.FC = () => {
             <MaterialCommunityIcons name="pound" size={20} color="#fff" />
           </View>
           <View style={styles.copy}>
-            <Text style={styles.title}>{topic.title}</Text>
+            <Text style={styles.title}>
+              {defaults.some(item => item.id === topic.id && item.title === topic.title) ? t(topic.title) : topic.title}
+            </Text>
             <Text style={styles.preview} numberOfLines={2}>
               {lastPreview(topic.id)}
             </Text>
@@ -66,7 +75,7 @@ const TopicsScreen: React.FC = () => {
         <View style={styles.form}>
           <TextInput
             mode="outlined"
-            label="Nowy temat"
+            label={t("Nowy temat")}
             value={title}
             onChangeText={setTitle}
             style={styles.input}
@@ -74,13 +83,13 @@ const TopicsScreen: React.FC = () => {
             activeOutlineColor={accent}
           />
           <Pressable onPress={() => void onAdd()} style={[styles.addBtn, { backgroundColor: accent }]}>
-            <Text style={styles.addBtnText}>Dodaj temat</Text>
+            <Text style={styles.addBtnText}>{t("Dodaj temat")}</Text>
           </Pressable>
         </View>
       ) : (
         <Pressable onPress={() => setFormOpen(true)} style={styles.newLink}>
           <MaterialCommunityIcons name="plus" size={18} color={accent} />
-          <Text style={[styles.newLinkText, { color: accent }]}>Nowy temat</Text>
+          <Text style={[styles.newLinkText, { color: accent }]}>{t("Nowy temat")}</Text>
         </Pressable>
       )}
     </ScrollView>

@@ -1,9 +1,11 @@
+import { useLanguage } from "../i18n/language";
+import { useTranslation } from "../i18n/messages";
 import React from "react";
 import { Image, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Receipt } from "../db/interfaces";
-import { formatPln } from "../helpers/money";
+import { useMoney } from "../helpers/useMoney";
 import { useAccent } from "../contexts/ThemeContext";
 
 type ReceiptPreviewModalProps = {
@@ -12,10 +14,10 @@ type ReceiptPreviewModalProps = {
   onDelete?: (id: string) => void;
 };
 
-function formatDay(iso: string) {
+function formatDay(iso: string, locale: string) {
   const [year, month, day] = iso.split("-").map(Number);
   if (!year || !month || !day) return iso;
-  return new Date(year, month - 1, day).toLocaleDateString("pl-PL", {
+  return new Date(year, month - 1, day).toLocaleDateString(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -23,6 +25,9 @@ function formatDay(iso: string) {
 }
 
 const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({ receipt, onClose, onDelete }) => {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const { accent } = useAccent();
   if (!receipt) return null;
 
@@ -31,13 +36,13 @@ const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({ receipt, onCl
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.head}>
-            <Text style={styles.title}>{receipt.name || receipt.category}</Text>
+            <Text style={styles.title}>{receipt.name || t(receipt.category)}</Text>
             <Pressable onPress={onClose} hitSlop={8}>
               <MaterialCommunityIcons name="close" size={22} color="#6b5f6a" />
             </Pressable>
           </View>
           <Text style={styles.meta}>
-            {receipt.category} · {formatDay(receipt.date)} · {formatPln(receipt.amount)}
+            {t(receipt.category)} · {formatDay(receipt.date, locale)} · {formatMoney(receipt.amount)}
             {receipt.ownerName ? ` · ${receipt.ownerName}` : ""}
           </Text>
           <Image source={{ uri: receipt.uri }} style={styles.image} resizeMode="contain" />
@@ -47,7 +52,7 @@ const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({ receipt, onCl
               style={styles.deleteBtn}
             >
               <MaterialCommunityIcons name="trash-can-outline" size={18} color={accent} />
-              <Text style={[styles.deleteText, { color: accent }]}>Usuń paragon</Text>
+              <Text style={[styles.deleteText, { color: accent }]}>{t("Usuń paragon")}</Text>
             </Pressable>
           ) : null}
         </View>

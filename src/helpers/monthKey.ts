@@ -10,9 +10,9 @@ export function shiftMonth(monthKey: string, delta: number): string {
   return monthKeyFromDate(next);
 }
 
-export function formatMonthLabel(monthKey: string): string {
+export function formatMonthLabel(monthKey: string, locale = "pl-PL"): string {
   const [year, month] = monthKey.split("-").map(Number);
-  const label = new Date(year, month - 1, 1).toLocaleDateString("pl-PL", {
+  const label = new Date(year, month - 1, 1).toLocaleDateString(locale, {
     month: "long",
     year: "numeric",
   });

@@ -42,6 +42,7 @@ type ProfileContextValue = {
   completeOnboarding: (input: {
     name: string;
     accountType: AccountType;
+    currency: string;
     members?: NewMember[];
     walletBalance?: number | null;
   }) => Promise<void>;
@@ -49,6 +50,7 @@ type ProfileContextValue = {
   addAccount: (input: {
     name: string;
     accountType: AccountType;
+    currency: string;
     walletBalance: number;
   }) => Promise<void>;
   setMemberDailySaldo: (id: number, amount: number) => Promise<void>;
@@ -252,6 +254,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const completeOnboarding = useCallback(async (input: {
     name: string;
     accountType: AccountType;
+    currency: string;
     members?: NewMember[];
     walletBalance?: number | null;
   }) => {
@@ -270,6 +273,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ? (await updateProfile(existing.id, {
             name: input.name,
             accountType: input.accountType,
+            currency: input.currency,
             walletBalance,
             recordWalletChange: true,
             walletSetOn: walletBalance == null ? null : toIsoDate(new Date()),
@@ -280,6 +284,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
             {
               name: input.name,
               accountType: input.accountType,
+              currency: input.currency,
               walletBalance,
               walletSetOn: walletBalance == null ? null : toIsoDate(new Date()),
               walletAfterId: afterId,
@@ -336,7 +341,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const addAccount = useCallback(
-    async (input: { name: string; accountType: AccountType; walletBalance: number }) => {
+    async (input: { name: string; accountType: AccountType; currency: string; walletBalance: number }) => {
       const existingOfType = (await listProfiles()).find((item) => item.accountType === input.accountType);
       if (existingOfType) {
         await switchAccount(existingOfType.id);
@@ -345,6 +350,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const created = await createProfile({
         name: input.name,
         accountType: input.accountType,
+        currency: input.currency,
         walletBalance: input.walletBalance,
         walletSetOn: toIsoDate(new Date()),
         walletAfterId: 0,

@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/messages";
 import React from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
@@ -6,11 +7,12 @@ import { PRIVACY_INTRO, PRIVACY_SECTIONS, PRIVACY_UPDATED } from "../../helpers/
 import { privacyPolicyUrl } from "../../helpers/support";
 
 const PrivacyScreen: React.FC = () => {
+  const t = useTranslation();
   const { accent } = useAccent();
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Polityka prywatności</Text>
+      <Text style={styles.title}>{t("Polityka prywatności")}</Text>
       <Text style={styles.updated}>Aktualizacja: {PRIVACY_UPDATED}</Text>
       <Text style={styles.body}>{PRIVACY_INTRO}</Text>
       {PRIVACY_SECTIONS.map((section) => (

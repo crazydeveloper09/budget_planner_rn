@@ -1,3 +1,5 @@
+import { useTranslation } from "../../i18n/messages";
+import { defaultCurrencyByLanguage, useLanguage } from "../../i18n/language";
 import { SCREEN_TOP_RADIUS } from "../../helpers/colors";
 import React, { useMemo, useState } from "react";
 import {
@@ -14,6 +16,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import PeopleEditor from "../../components/PeopleEditor";
+import CurrencyPicker from "../../components/CurrencyPicker";
+import LanguagePicker from "../../components/LanguagePicker";
 import { apiErrorMessage } from "../../contexts/AuthContext";
 import { useProfile } from "../../contexts/ProfileContext";
 import { AccountType, NewMember } from "../../db/interfaces";
@@ -32,6 +36,8 @@ const TYPE_PUNCH: Record<AccountType, string> = {
 };
 
 const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => {
+  const t = useTranslation();
+  const { language } = useLanguage();
   const { accent, surfaces } = useAccent();
   const navigation = useNavigation();
   const { completeOnboarding } = useProfile();
@@ -54,6 +60,8 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
   const [name, setName] = useState("");
   const [people, setPeople] = useState<NewMember[]>([]);
   const [wallet, setWallet] = useState("");
+  const [selectedCurrency, setCurrency] = useState<string>();
+  const currency = selectedCurrency ?? defaultCurrencyByLanguage[language];
   const [saving, setSaving] = useState(false);
 
   const selected = useMemo(() => getAccountTypeConfig(accountType), [accountType]);
@@ -70,17 +78,18 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
     try {
       const walletBalance = parseAmount(wallet);
       if (walletBalance === null) {
-        Alert.alert("Stan konta", "Podaj aktualny stan konta. Zero też wchodzi.");
+        Alert.alert(t("Stan konta"), t("Podaj aktualny stan konta. Zero też wchodzi."));
         return;
       }
       await completeOnboarding({
         name: trimmedName,
         accountType,
+        currency,
         members: needsPeople ? people : [],
         walletBalance,
       });
     } catch (error) {
-      Alert.alert("Nie udało się", apiErrorMessage(error, "Nie zapisano profilu."));
+      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nie zapisano profilu.")));
     } finally {
       setSaving(false);
     }
@@ -89,11 +98,11 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
   const onContinue = async () => {
     if (saving) return;
     if (trimmedName.length < 2) {
-      Alert.alert("Jeszcze imię", `Uzupełnij pole „${selected.nameLabel}”.`);
+      Alert.alert(t("Jeszcze imię"), t("Uzupełnij pole „{field}”.").replace("{field}", t(selected.nameLabel)));
       return;
     }
     if (parseAmount(wallet) === null) {
-      Alert.alert("Stan konta", "Podaj aktualny stan konta. Zero też wchodzi.");
+      Alert.alert(t("Stan konta"), t("Podaj aktualny stan konta. Zero też wchodzi."));
       return;
     }
     if (needsPeople && step === 1) {
@@ -105,16 +114,16 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
 
   const heroTitle =
     step === 1
-      ? "Pieniądze lubią porządek"
+      ? t("Pieniądze lubią porządek")
       : accountType === "family"
-        ? "Kto dzieli ten dach?"
-        : "Kto kręci firmą?";
+        ? t("Kto dzieli ten dach?")
+        : t("Kto kręci firmą?");
   const heroDeck =
     step === 1
-      ? "Wybierz tempo: sam, z rodziną albo z zespołem. Na razie wszystko zostaje w telefonie."
+      ? t("Wybierz tempo: sam, z rodziną albo z zespołem. Na razie wszystko zostaje w telefonie.")
       : accountType === "family"
-        ? "Dodaj bliskich z imieniem i dziennym saldem. Zaprosisz ich do apki później."
-        : "Lista pracowników i wypłat. Edytujesz to w każdej chwili.";
+        ? t("Dodaj bliskich z imieniem i dziennym saldem. Zaprosisz ich do apki później.")
+        : t("Lista pracowników i wypłat. Edytujesz to w każdej chwili.");
 
   return (
     <View style={[styles.root, { backgroundColor: accent }]}>
@@ -146,17 +155,18 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
               {step === 1 ? (
                 <Pressable onPress={goLogin} style={styles.loginPill} hitSlop={8}>
                   <MaterialCommunityIcons name="login" size={16} color="#fff" />
-                  <Text style={styles.loginPillText}>Mam już konto — zaloguj mnie</Text>
+                  <Text style={styles.loginPillText}>{t("Mam już konto — zaloguj mnie")}</Text>
                 </Pressable>
               ) : (
-                <Text style={styles.stepMark}>Krok 2 z 2 · {selected.title}</Text>
+                <Text style={styles.stepMark}>{t("Krok 2 z 2 ·")}{" "}{t(selected.title)}</Text>
               )}
             </View>
 
             <View style={styles.sheet}>
               {step === 1 ? (
                 <>
-                  <Text style={styles.sectionLabel}>Jak liczysz?</Text>
+                  <LanguagePicker />
+                  <Text style={styles.sectionLabel}>{t("Jak liczysz?")}</Text>
                   <View style={styles.cards}>
                     {ACCOUNT_TYPES.map((item) => {
                       const isSelected = item.type === accountType;
@@ -187,9 +197,9 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                           </View>
                           <View style={styles.cardCopy}>
                             <Text style={[styles.cardTitle, isSelected && { color: accent }]}>
-                              {item.title}
+                              {t(item.title)}
                             </Text>
-                            <Text style={styles.cardPunch}>{TYPE_PUNCH[item.type]}</Text>
+                            <Text style={styles.cardPunch}>{t(TYPE_PUNCH[item.type])}</Text>
                           </View>
                           {isSelected ? (
                             <MaterialCommunityIcons name="check-circle" size={22} color={accent} />
@@ -201,11 +211,11 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                     })}
                   </View>
 
-                  <Text style={styles.sectionLabel}>{selected.nameLabel}</Text>
+                  <Text style={styles.sectionLabel}>{t(selected.nameLabel)}</Text>
                   <TextInput
                     mode="outlined"
-                    label={selected.nameLabel}
-                    placeholder={selected.namePlaceholder}
+                    label={t(selected.nameLabel)}
+                    placeholder={t(selected.namePlaceholder)}
                     value={name}
                     onChangeText={setName}
                     autoCapitalize="words"
@@ -220,16 +230,18 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                     activeOutlineColor={accent}
                     outlineStyle={styles.outline}
                   />
-                  <Text style={styles.sectionLabel}>Aktualny stan konta</Text>
+                  <Text style={styles.sectionLabel}>{t("Aktualny stan konta")}</Text>
+                  <CurrencyPicker value={currency} onChange={setCurrency} disabled={saving} />
                   <TextInput
                     mode="outlined"
-                    label="Ile masz teraz na koncie"
-                    placeholder="np. 2450"
+                    label={t("Ile masz teraz na koncie")}
+                    placeholder={t("np. 2450")}
                     value={wallet}
                     onChangeText={setWallet}
                     keyboardType="decimal-pad"
                     left={<TextInput.Icon icon="wallet-outline" color={accent} />}
-                    style={styles.input}
+                    right={<TextInput.Affix text={currency} />}
+                    style={[styles.input, styles.balanceInput]}
                     outlineColor={surfaces.border}
                     activeOutlineColor={accent}
                     outlineStyle={styles.outline}
@@ -237,7 +249,8 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                 </>
               ) : (
                 <PeopleEditor
-                  accountType={accountType}
+                  accountType={accountType === "business" ? "business" : "family"}
+                  currency={currency}
                   people={people}
                   onAdd={(person) => setPeople((current) => [...current, person])}
                   onRemove={(index) =>
@@ -254,7 +267,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                 style={[styles.cta, { backgroundColor: accent, opacity: saving ? 0.7 : 1 }]}
               >
                 <Text style={styles.ctaText}>
-                  {saving ? "Zapisuję…" : needsPeople && step === 1 ? "Dalej, do ludzi" : "Zaczynamy liczyć"}
+                  {saving ? t("Zapisuję…") : needsPeople && step === 1 ? t("Dalej, do ludzi") : t("Zaczynamy liczyć")}
                 </Text>
                 <MaterialCommunityIcons
                   name={needsPeople && step === 1 ? "arrow-right" : "check"}
@@ -423,6 +436,9 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: "#fff",
     marginBottom: 8,
+  },
+  balanceInput: {
+    marginTop: 10,
   },
   outline: {
     borderRadius: 14,

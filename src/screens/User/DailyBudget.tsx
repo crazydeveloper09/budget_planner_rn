@@ -1,3 +1,5 @@
+import { useLanguage } from "../../i18n/language";
+import { useTranslation } from "../../i18n/messages";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import tinycolor from "tinycolor2";
 import { toIsoDate } from "../../helpers/dates";
@@ -12,9 +14,13 @@ import { useFinance } from "../../contexts/FinanceContext";
 import { useAccent } from "../../contexts/ThemeContext";
 import { dailyLimitAmount } from "../../helpers/dailyLeftover";
 import { assessDailyGoal, recurringDate, spendingPlan } from "../../helpers/spendingPlan";
-import { formatPln, parseAmount } from "../../helpers/money";
+import { parseAmount } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 
 export default function DailyBudgetScreen() {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { currency, formatMoney } = useMoney();
   const route = useRoute<RouteProp<{ DailyBudget: { suggestedLimit?: number } | undefined }, "DailyBudget">>();
   const suggestedLimit = route.params?.suggestedLimit;
   const { profile, members, canAdmin, setDailySaldo, setMemberDailySaldo } = useProfile();
@@ -61,7 +67,7 @@ export default function DailyBudgetScreen() {
     try {
       await setDailySaldo(amount);
       setEditing(false);
-    } catch { Alert.alert("Nie zapisano celu", "Spróbuj ponownie."); }
+    } catch { Alert.alert(t("Nie zapisano celu"), t("Spróbuj ponownie.")); }
     finally { setSaving(false); }
   };
 
@@ -72,14 +78,14 @@ export default function DailyBudgetScreen() {
       await setMemberDailySaldo(editingMemberId, draftAmount);
       setEditingMemberId(null);
       setDraft("");
-    } catch { Alert.alert("Nie zapisano limitu", "Spróbuj ponownie."); }
+    } catch { Alert.alert(t("Nie zapisano limitu"), t("Spróbuj ponownie.")); }
     finally { setSaving(false); }
   };
 
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) + 104 }]}>
       <View style={styles.dashboard}>
-        <View style={[styles.ring, { width: ringSize, height: ringSize }]} accessibilityLabel={`Dzisiejszy limit: ${goal == null ? "nieustawiony" : formatPln(goal)}. Wydano ${formatPln(spentToday)}.`}>
+        <View style={[styles.ring, { width: ringSize, height: ringSize }]} accessibilityLabel={t("Dzisiejszy limit: {limit}. Wydano {amount}.", { limit: goal == null ? t("Nie ustawiono") : formatMoney(goal), amount: formatMoney(spentToday) })}>
           <Svg width={ringSize} height={ringSize} viewBox="0 0 320 320" style={styles.ringSvg}>
             <Defs><LinearGradient id="dailyProgress" x1="0%" y1="100%" x2="100%" y2="0%"><Stop offset="0" stopColor={accent} /><Stop offset="1" stopColor={lightAccent} /></LinearGradient></Defs>
             <Circle cx={160} cy={160} r={148} stroke={surfaces.border} strokeOpacity={0.4} strokeWidth={16} fill="none" />
@@ -87,102 +93,102 @@ export default function DailyBudgetScreen() {
           </Svg>
           <View style={styles.ringCenter}>
             <MaterialCommunityIcons name="piggy-bank-outline" size={36} color={accent} />
-            <Text style={styles.ringLabel}>{isFamily ? "Dzisiejszy limit rodziny" : "Dzisiejszy limit"}</Text>
-            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.ringValue, { fontSize: ringSize * 0.12 }]}>{goal == null ? "—" : formatPln(goal)}</Text>
-            <Text style={styles.ringSpent}>Wydano: {formatPln(spentToday)}</Text>
-            <View style={[styles.remainingPill, { backgroundColor: negative ? "#f8dfe4" : "#daf0df" }]}><Text style={[styles.remainingText, { color: status }]}>{negative ? "Ponad limit: " : "Pozostało: "}{todayLeft == null ? "—" : formatPln(Math.abs(todayLeft))}</Text></View>
+            <Text style={styles.ringLabel}>{isFamily ? t("Dzisiejszy limit rodziny") : t("Dzisiejszy limit")}</Text>
+            <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.ringValue, { fontSize: ringSize * 0.12 }]}>{goal == null ? "—" : formatMoney(goal)}</Text>
+            <Text style={styles.ringSpent}>{t("Wydano:")}{" "}{formatMoney(spentToday)}</Text>
+            <View style={[styles.remainingPill, { backgroundColor: negative ? "#f8dfe4" : "#daf0df" }]}><Text style={[styles.remainingText, { color: status }]}>{t(negative ? "Ponad limit:" : "Pozostało:")}{" "}{todayLeft == null ? "—" : formatMoney(Math.abs(todayLeft))}</Text></View>
           </View>
         </View>
         <View style={styles.tiles}>
           {([
-            { icon: "cart-outline", label: "Wydatki dziś", value: spentToday, green: false },
-            { icon: "bullseye-arrow", label: "Limit dzienny", value: goal, green: false },
-            { icon: "database-outline", label: negative ? "Ponad limit" : "Z limitu zostaje", value: todayLeft == null ? null : Math.abs(todayLeft), green: !negative },
-          ] as const).map((item, index) => <Pressable key={item.label} accessibilityRole={index === 1 ? "button" : undefined} accessibilityLabel={index === 1 ? "Zmień dzienny limit" : undefined} disabled={index !== 1 || (!isFamily && (!canAdmin || profile?.accountType !== "personal"))} onPress={editLimit} style={[styles.tile, { backgroundColor: item.green ? "#e5f3e8" : surfaces.surface, borderColor: "rgba(255,255,255,0.8)" }]}>
+            { icon: "cart-outline", label: t("Wydatki dziś"), value: spentToday, green: false },
+            { icon: "bullseye-arrow", label: t("Dzienny limit"), value: goal, green: false },
+            { icon: "database-outline", label: t(negative ? "Ponad limit" : "Z limitu zostaje"), value: todayLeft == null ? null : Math.abs(todayLeft), green: !negative },
+          ] as const).map((item, index) => <Pressable key={item.label} accessibilityRole={index === 1 ? "button" : undefined} accessibilityLabel={index === 1 ? t("Zmień dzienny limit") : undefined} disabled={index !== 1 || (!isFamily && (!canAdmin || profile?.accountType !== "personal"))} onPress={editLimit} style={[styles.tile, { backgroundColor: item.green ? "#e5f3e8" : surfaces.surface, borderColor: "rgba(255,255,255,0.8)" }]}>
             <View style={[styles.tileIcon, { backgroundColor: item.green ? "#d2ead7" : surfaces.surfaceStrong }]}><MaterialCommunityIcons name={item.icon} size={23} color={item.green ? "#247249" : accent} /></View>
             <Text style={styles.tileLabel}>{item.label}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue, { color: item.green ? "#247249" : index === 2 && negative ? "#a33343" : "#1f1220" }]}>{item.value == null ? "—" : formatPln(item.value)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue, { color: item.green ? "#247249" : index === 2 && negative ? "#a33343" : "#1f1220" }]}>{item.value == null ? "—" : formatMoney(item.value)}</Text>
           </Pressable>)}
         </View>
-        {canAdmin && profile?.accountType === "personal" && !editing ? <Button compact textColor={accent} icon="pencil-outline" onPress={editLimit}>Zmień dzienny limit</Button> : null}
+        {canAdmin && profile?.accountType === "personal" && !editing ? <Button compact textColor={accent} icon="pencil-outline" onPress={editLimit}>{t("Zmień dzienny limit")}</Button> : null}
         {isFamily ? <>
           <Button textColor={accent} icon={familyLimitsOpen ? "chevron-up" : "account-edit-outline"} onPress={() => setFamilyLimitsOpen(open => !open)} accessibilityState={{ expanded: familyLimitsOpen }}>
-            {familyLimitsOpen ? "Zwiń limity rodziny" : canAdmin ? "Edytuj limity rodziny" : "Pokaż limity rodziny"}
+            {familyLimitsOpen ? t("Zwiń limity rodziny") : canAdmin ? t("Edytuj limity rodziny") : t("Pokaż limity rodziny")}
           </Button>
           {familyLimitsOpen ? <View style={styles.memberList}>
-            {suggestedLimit != null ? <Text style={styles.hint}>Sugerowany wspólny limit z planu celu: {formatPln(suggestedLimit)} / dzień. Rozdziel zmianę między członków rodziny według własnego uznania.</Text> : null}
-            {members.length === 0 ? <Text style={styles.hint}>Dodaj członków rodziny w profilu, aby ustawić ich limity.</Text> : null}
+            {suggestedLimit != null ? <Text style={styles.hint}>{t("Sugerowany wspólny limit z planu celu: {amount} / dzień. Rozdziel zmianę między członków rodziny według własnego uznania.", { amount: formatMoney(suggestedLimit) })}</Text> : null}
+            {members.length === 0 ? <Text style={styles.hint}>{t("Dodaj członków rodziny w profilu, aby ustawić ich limity.")}</Text> : null}
             {members.map(member => <View key={member.id} style={[styles.memberCard, { borderColor: surfaces.border }]}>
               <View style={styles.goalRow}>
                 <View style={styles.memberCopy}>
                   <Text style={styles.sectionTitle}>{member.name}</Text>
-                  <Text style={styles.memberValue}>{formatPln(member.dailySaldo ?? 0)}<Text style={styles.unit}> / dzień</Text></Text>
+                  <Text style={styles.memberValue}>{formatMoney(member.dailySaldo ?? 0)}<Text style={styles.unit}>{" "}{t("/ dzień")}</Text></Text>
                 </View>
-                {canAdmin && editingMemberId !== member.id ? <Button disabled={saving} textColor={accent} accessibilityLabel={"Zmień limit: " + member.name} onPress={() => { setEditingMemberId(member.id); setDraft(String(member.dailySaldo ?? 0).replace(".", ",")); }}>Zmień</Button> : null}
+                {canAdmin && editingMemberId !== member.id ? <Button disabled={saving} textColor={accent} accessibilityLabel={t("Zmień limit: {name}", { name: member.name })} onPress={() => { setEditingMemberId(member.id); setDraft(String(member.dailySaldo ?? 0).replace(".", ",")); }}>{t("Zmień")}</Button> : null}
               </View>
               {canAdmin && editingMemberId === member.id ? <View style={styles.editForm}>
-                <TextInput outlineStyle={styles.inputOutline} style={{ backgroundColor: surfaces.surface }} outlineColor={surfaces.border} activeOutlineColor={accent} mode="outlined" label={"Dzienny limit: " + member.name + " (zł)"} value={draft} onChangeText={setDraft} keyboardType="decimal-pad" disabled={saving} />
-                <Text style={styles.hint}>Wspólny cel i prognoza uwzględniają wpisany limit. Zapisz, aby go zachować.</Text>
+                <TextInput outlineStyle={styles.inputOutline} style={{ backgroundColor: surfaces.surface }} outlineColor={surfaces.border} activeOutlineColor={accent} mode="outlined" label={t("Dzienny limit: {name} ({currency})", { name: member.name, currency })} value={draft} onChangeText={setDraft} keyboardType="decimal-pad" disabled={saving} />
+                <Text style={styles.hint}>{t("Wspólny cel i prognoza uwzględniają wpisany limit. Zapisz, aby go zachować.")}</Text>
                 <View style={styles.actions}>
-                  <Button disabled={saving} onPress={() => { setEditingMemberId(null); setDraft(""); }}>Anuluj</Button>
-                  <Button style={styles.button} mode="contained" buttonColor={accent} loading={saving} disabled={saving || draftAmount == null} onPress={() => void saveMemberLimit()}>Zapisz limit</Button>
+                  <Button disabled={saving} onPress={() => { setEditingMemberId(null); setDraft(""); }}>{t("Anuluj")}</Button>
+                  <Button style={styles.button} mode="contained" buttonColor={accent} loading={saving} disabled={saving || draftAmount == null} onPress={() => void saveMemberLimit()}>{t("Zapisz limit")}</Button>
                 </View>
               </View> : null}
             </View>)}
           </View> : null}
         </> : null}
         {editing ? <View style={styles.editForm}>
-          <TextInput outlineStyle={styles.inputOutline} style={{ backgroundColor: surfaces.surface }} outlineColor={surfaces.border} activeOutlineColor={accent} mode="outlined" label="Dzienny cel (zł)" value={draft} onChangeText={setDraft} keyboardType="decimal-pad" disabled={saving} />
-          <Text style={styles.hint}>Prognoza poniżej aktualizuje się podczas wpisywania.</Text>
+          <TextInput outlineStyle={styles.inputOutline} style={{ backgroundColor: surfaces.surface }} outlineColor={surfaces.border} activeOutlineColor={accent} mode="outlined" label={`${t("Dzienny cel")} (${currency})`} value={draft} onChangeText={setDraft} keyboardType="decimal-pad" disabled={saving} />
+          <Text style={styles.hint}>{t("Prognoza poniżej aktualizuje się podczas wpisywania.")}</Text>
           <View style={styles.actions}>
-            <Button disabled={saving} onPress={() => setEditing(false)}>Anuluj</Button>
-            <Button style={styles.button} mode="contained" buttonColor={accent} loading={saving} disabled={saving || parseAmount(draft) == null} onPress={() => void save()}>Zapisz cel</Button>
+            <Button disabled={saving} onPress={() => setEditing(false)}>{t("Anuluj")}</Button>
+            <Button style={styles.button} mode="contained" buttonColor={accent} loading={saving} disabled={saving || parseAmount(draft) == null} onPress={() => void save()}>{t("Zapisz cel")}</Button>
           </View>
         </View> : null}
       </View>
 
       <View style={[styles.tabs, { backgroundColor: tinycolor.mix(accent, "#ffffff", 94).toHexString() }]}>
         {(["month", "next"] as const).map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }} onPress={() => setPeriod(value)} style={[styles.tab, period === value && { backgroundColor: accent }]}>
-          <Text style={[styles.tabLabel, period === value && { color: "#fff" }]}>{value === "month" ? "Do końca miesiąca" : "Do kolejnego wpływu"}</Text>
+          <Text style={[styles.tabLabel, period === value && { color: "#fff" }]}>{value === "month" ? t("Do końca miesiąca") : t("Do kolejnego wpływu")}</Text>
         </Pressable>)}
       </View>
 
-      {!plan ? <Text style={styles.hint}>Ustaw stan portfela w profilu, aby zobaczyć prognozę.</Text> : !selected ? <Text style={styles.hint}>Dodaj stały wpływ z dniem miesiąca w profilu, aby zobaczyć prognozę do kolejnego wpływu.</Text> : <>
+      {!plan ? <Text style={styles.hint}>{t("Ustaw stan portfela w profilu, aby zobaczyć prognozę.")}</Text> : !selected ? <Text style={styles.hint}>{t("Dodaj stały wpływ z dniem miesiąca w profilu, aby zobaczyć prognozę do kolejnego wpływu.")}</Text> : <>
         <View style={[styles.forecast, { backgroundColor: surfaces.surface, borderColor: "rgba(255,255,255,0.85)" }]} accessibilityLiveRegion="polite">
           <View style={styles.forecastTop}>
             <View style={[styles.forecastIcon, { backgroundColor: surfaces.surfaceStrong }]}><MaterialCommunityIcons name={assessment && assessment.savings < 0 ? "trending-down" : "trending-up"} size={29} color={accent} /></View>
             <View style={styles.forecastCopy}>
-              <Text style={styles.resultTitle}>{assessment && assessment.savings < 0 ? "Prognozowany niedobór" : period === "month" ? "Prognoza na koniec miesiąca" : "Prognoza do kolejnego wpływu"}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.savings, { color: assessment && assessment.savings < 0 ? "#a33343" : "#1f1220" }]}>{assessment ? formatPln(Math.abs(assessment.savings)) : "—"}</Text>
+              <Text style={styles.resultTitle}>{assessment && assessment.savings < 0 ? t("Prognozowany niedobór") : period === "month" ? t("Prognoza na koniec miesiąca") : t("Prognoza do kolejnego wpływu")}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.savings, { color: assessment && assessment.savings < 0 ? "#a33343" : "#1f1220" }]}>{assessment ? formatMoney(Math.abs(assessment.savings)) : "—"}</Text>
             </View>
           </View>
-          <Text style={[styles.forecastHint, { borderTopColor: surfaces.border }]}>{assessment == null ? "Wpisz poprawny dzienny limit." : assessment.savings < 0 ? "Przy tym limicie zabraknie środków." : "Szacowana nadwyżka po zaplanowanych wydatkach."}</Text>
+          <Text style={[styles.forecastHint, { borderTopColor: surfaces.border }]}>{assessment == null ? t("Wpisz poprawny dzienny limit.") : assessment.savings < 0 ? t("Przy tym limicie zabraknie środków.") : t("Szacowana nadwyżka po zaplanowanych wydatkach.")}</Text>
           <View style={[styles.dailyAllowance, { backgroundColor: surfaces.surfaceStrong }]}>
             <View style={styles.allowanceHeading}>
-              <View style={styles.allowanceCopy}><Text style={styles.allowanceLabel}>Dostępne na dzień</Text><Text style={styles.smallHint}>Po rezerwie na zobowiązania</Text></View>
-              <Text style={[styles.allowanceValue, { color: accent }]}>{formatPln(selected.daily)}</Text>
+              <View style={styles.allowanceCopy}><Text style={styles.allowanceLabel}>{t("Dostępne na dzień")}</Text><Text style={styles.smallHint}>{t("Po rezerwie na zobowiązania")}</Text></View>
+              <Text style={[styles.allowanceValue, { color: accent }]}>{formatMoney(selected.daily)}</Text>
             </View>
             {goal != null ? <View style={styles.allowanceStatus}>
               <MaterialCommunityIcons name={goal > selected.daily ? "alert-circle-outline" : "check-circle-outline"} size={16} color={goal > selected.daily ? "#a33343" : "#247249"} />
-              <Text style={[styles.allowanceNote, { color: goal > selected.daily ? "#a33343" : "#247249" }]}>{goal > selected.daily ? `Limit wyższy o ${formatPln(goal - selected.daily)} / dzień` : "Twój limit mieści się w budżecie"}</Text>
+              <Text style={[styles.allowanceNote, { color: goal > selected.daily ? "#a33343" : "#247249" }]}>{goal > selected.daily ? t("Limit wyższy o {amount} / dzień", { amount: formatMoney(goal - selected.daily) }) : t("Twój limit mieści się w budżecie")}</Text>
             </View> : null}
           </View>
-          <Text style={styles.periodNote}>{selected.days} dni od dzisiaj{period === "next" ? " · bez dnia wpływu" : ""}</Text>
+          <Text style={styles.periodNote}>{t("{count} dni od dzisiaj", { count: selected.days })}{period === "next" ? ` · ${t("bez dnia wpływu")}` : ""}</Text>
         </View>
         <View style={styles.monthSection}>
-          <View style={styles.monthHeading}><Text style={styles.sectionTitle}>Postęp w miesiącu</Text><Text style={styles.hint}>{now.toLocaleDateString("pl-PL", { month: "long", year: "numeric" })}</Text></View>
+          <View style={styles.monthHeading}><Text style={styles.sectionTitle}>{t("Postęp w miesiącu")}</Text><Text style={styles.hint}>{now.toLocaleDateString(locale, { month: "long", year: "numeric" })}</Text></View>
           <View style={styles.monthProgressRow}>
-            <View style={[styles.monthTrack, { backgroundColor: surfaces.border }]} accessibilityRole="progressbar" accessibilityLabel="Wykorzystanie miesięcznych limitów" accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(monthRatio * 100)) }}><View style={[styles.monthFill, { width: `${Math.min(1, monthRatio) * 100}%`, backgroundColor: monthRatio > 1 ? "#b94b60" : accent }]} /></View>
+            <View style={[styles.monthTrack, { backgroundColor: surfaces.border }]} accessibilityRole="progressbar" accessibilityLabel={t("Wykorzystanie miesięcznych limitów")} accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(monthRatio * 100)) }}><View style={[styles.monthFill, { width: `${Math.min(1, monthRatio) * 100}%`, backgroundColor: monthRatio > 1 ? "#b94b60" : accent }]} /></View>
             <Text style={styles.monthPercent}>{Math.round(monthRatio * 100)}%</Text>
           </View>
-          <View style={styles.monthHeading}><Text style={styles.hint}>Wydano: {formatPln(monthSpent)}</Text><Text style={styles.hint}>z {monthBudget == null ? "—" : formatPln(monthBudget)}</Text></View>
-          <Text style={styles.smallHint}>Codzienne wydatki względem limitu × liczba dni miesiąca. Bez stałych zobowiązań.</Text>
+          <View style={styles.monthHeading}><Text style={styles.hint}>{t("Wydano:")}{" "}{formatMoney(monthSpent)}</Text><Text style={styles.hint}>{t("z {amount}", { amount: monthBudget == null ? "—" : formatMoney(monthBudget) })}</Text></View>
+          <Text style={styles.smallHint}>{t("Codzienne wydatki względem limitu × liczba dni miesiąca. Bez stałych zobowiązań.")}</Text>
         </View>
         <Pressable style={[styles.explanationToggle, { backgroundColor: surfaces.surfaceStrong }]} accessibilityRole="button" accessibilityState={{ expanded: explanationOpen }} onPress={() => setExplanationOpen(open => !open)}>
-          <View style={styles.explanationCopy}><MaterialCommunityIcons name="lightbulb-outline" size={25} color={accent} /><View style={styles.forecastCopy}><Text style={styles.resultTitle}>Jak liczymy prognozę?</Text><Text style={styles.smallHint}>Zobacz, co bierzemy pod uwagę.</Text></View></View>
+          <View style={styles.explanationCopy}><MaterialCommunityIcons name="lightbulb-outline" size={25} color={accent} /><View style={styles.forecastCopy}><Text style={styles.resultTitle}>{t("Jak liczymy prognozę?")}</Text><Text style={styles.smallHint}>{t("Zobacz, co bierzemy pod uwagę.")}</Text></View></View>
           <MaterialCommunityIcons name={explanationOpen ? "chevron-up" : "chevron-down"} size={22} color={accent} />
         </Pressable>
-        {explanationOpen ? <Text style={styles.hint}>{isFamily ? "Uwzględniamy wspólny portfel i operacje całej rodziny. " : ""}Od dostępnych środków odejmujemy rezerwę na stałe oraz zapisane przyszłe wydatki, a potem wydatki według dziennego celu. Dzisiejsze wydatki pomniejszają pozostały cel na dzisiaj. Przyszłe wpływy nie zwiększają dostępnych środków. Prognoza zmienia się wraz z zapisami w portfelu.</Text> : null}
+        {explanationOpen ? <Text style={styles.hint}>{isFamily ? t("Uwzględniamy wspólny portfel i operacje całej rodziny.") + " " : ""}{t("Od dostępnych środków odejmujemy rezerwę na stałe oraz zapisane przyszłe wydatki, a potem wydatki według dziennego celu. Dzisiejsze wydatki pomniejszają pozostały cel na dzisiaj. Przyszłe wpływy nie zwiększają dostępnych środków. Prognoza zmienia się wraz z zapisami w portfelu.")}</Text> : null}
       </>}
     </ScrollView>
   </KeyboardAvoidingView>;

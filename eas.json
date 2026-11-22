@@ -9,7 +9,11 @@
       "distribution": "internal",
       "channel": "development",
       "environment": "development",
+      "android": {
+        "withoutCredentials": true
+      },
       "env": {
+        "APP_VARIANT": "development",
         "EXPO_PUBLIC_API_URL": "https://budgetplannerrn-production.up.railway.app"
       }
     },

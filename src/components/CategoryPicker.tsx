@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAccent } from "../contexts/ThemeContext";
 import { TransactionType } from "../db/interfaces";
 import { categoriesFor } from "../helpers/categories";
+import { useTranslation } from "../i18n/messages";
 
 type CategoryPickerProps = {
   type: TransactionType;
@@ -24,10 +25,11 @@ export function CategoryTiles({ categories, value, onChange, label = "Kategoria"
   onChange: (category: string) => void;
   label?: string;
 }) {
+  const t = useTranslation();
   const { accent, surfaces } = useAccent();
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={styles.label}>{t(label)}</Text>
       <View style={styles.grid}>
         {categories.map((category) => {
           const selected = category.label === value;
@@ -35,6 +37,7 @@ export function CategoryTiles({ categories, value, onChange, label = "Kategoria"
             <Pressable
               key={category.label}
               accessibilityRole="radio"
+              accessibilityLabel={t(category.label)}
               accessibilityState={{ checked: selected }}
               onPress={() => onChange(category.label)}
               style={[
@@ -51,7 +54,7 @@ export function CategoryTiles({ categories, value, onChange, label = "Kategoria"
                 />
               </View>
               <Text numberOfLines={1} style={[styles.cardText, selected && styles.cardTextSelected, selected && { color: accent }]}>
-                {category.label}
+                {t(category.label)}
               </Text>
               {selected ? (
                 <MaterialCommunityIcons name="check-circle" size={16} color={accent} style={styles.check} />

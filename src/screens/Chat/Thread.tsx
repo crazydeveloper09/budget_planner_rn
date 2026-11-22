@@ -1,3 +1,6 @@
+import { useLanguage } from "../../i18n/language";
+import { useTranslation } from "../../i18n/messages";
+import { defaultChatTopics } from "../../db/chat";
 import { useKeyboardVisible } from "../../helpers/useKeyboardVisible";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBudgetGuard } from "../../components/useBudgetGuard";
@@ -24,19 +27,18 @@ import { useProfile } from "../../contexts/ProfileContext";
 import { useAccent } from "../../contexts/ThemeContext";
 import { ChatPlan, TransactionType } from "../../db/interfaces";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
-import { formatPln, parseAmount } from "../../helpers/money";
+import { parseAmount } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 import { remainingAfterDay } from "../../helpers/wallet";
 import { ownerLabel } from "../../helpers/owners";
 import { setActiveChatTopic } from "../../notifications/chatPush";
+import type { ChatStackParams } from "../../navigators/Chat";
 
-type Props = NativeStackScreenProps<
-  { ChatThread: { topicId: string; title: string } },
-  "ChatThread"
->;
+type Props = NativeStackScreenProps<ChatStackParams, "ChatThread">;
 
-function formatDay(iso: string) {
+function formatDay(iso: string, locale: string) {
   const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("pl-PL", {
+  return new Date(year, month - 1, day).toLocaleDateString(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -44,6 +46,9 @@ function formatDay(iso: string) {
 }
 
 const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const { topicId, title } = route.params;
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
@@ -53,7 +58,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
   const { members, profile } = useProfile();
   const { entries } = useFinance();
   const { messages, sendMessage, sendPlan } = useChat();
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [draft, setDraft] = useState("");
   const [planType, setPlanType] = useState<TransactionType | null>(null);
   const [planName, setPlanName] = useState("");
@@ -69,8 +74,10 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
   );
 
   useEffect(() => {
-    navigation.setOptions({ headerTitle: title });
-  }, [navigation, title]);
+    const builtIn = defaultChatTopics(profile?.accountType ?? "family")
+      .some(item => item.id === topicId && item.title === title);
+    navigation.setOptions({ headerTitle: builtIn ? t(title) : title });
+  }, [navigation, profile?.accountType, t, title, topicId]);
 
   useFocusEffect(React.useCallback(() => {
     setActiveChatTopic(topicId);
@@ -100,11 +107,11 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
   const onSendPlan = async () => {
     const amount = parseAmount(planAmount);
     if (!planType || !planCategory || amount === null) {
-      Alert.alert("Uzupełnij plan", "Kategoria i kwota są potrzebne.");
+      Alert.alert(t("Uzupełnij plan"), t("Kategoria i kwota są potrzebne."));
       return;
     }
     const ok = await confirmIfOverBudget({
-      title: planName.trim() || planCategory,
+      title: planName.trim() || t(planCategory),
       category: planCategory,
       date: planDate,
       onReschedule: setPlanDate,
@@ -139,7 +146,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
         keyboardDismissMode="interactive"
       >
         {thread.length === 0 ? (
-          <Text style={styles.empty}>Pusto. Napisz coś albo zaplanuj kwotę, zanim ktoś zdąży wydać.</Text>
+          <Text style={styles.empty}>{t("Pusto. Napisz coś albo zaplanuj kwotę, zanim ktoś zdąży wydać.")}</Text>
         ) : (
           thread.map((item) => (
             <View key={item.id} style={[styles.bubble, { backgroundColor: surfaces.surface }]}>
@@ -147,15 +154,19 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
               {item.plan ? (
                 <View style={[styles.planCard, { borderColor: accent }]}>
                   <Text style={[styles.planKicker, { color: accent }]}>
-                    {item.plan.type === "expense" ? "Zaplanowany wydatek" : "Zaplanowany wpływ"}
+                    {t(item.plan.type === "expense" ? "Zaplanowany wydatek" : "Zaplanowany wpływ")}
                   </Text>
-                  <Text style={styles.planTitle}>{item.plan.name || item.plan.category}</Text>
+                  <Text style={styles.planTitle}>{item.plan.name || t(item.plan.category)}</Text>
                   <Text style={styles.planMeta}>
-                    {item.plan.category} · {formatDay(item.plan.date)} · {formatPln(item.plan.amount)}
+                    {t(item.plan.category)} · {formatDay(item.plan.date, locale)} · {formatMoney(item.plan.amount)}
                   </Text>
                   {item.plan.ownerName || showOwner ? (
                     <Text style={styles.planMeta}>
-                      Kto: {item.plan.ownerName || ownerLabel(item.plan.memberId, members)}
+                      {t("Kto: {name}", {
+                        name: item.plan.ownerName === "Wspólny" || (!item.plan.ownerName && !item.plan.memberId)
+                          ? t("Wspólny")
+                          : item.plan.ownerName || ownerLabel(item.plan.memberId, members),
+                      })}
                     </Text>
                   ) : null}
                 </View>
@@ -171,9 +182,9 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
         <View style={[styles.planForm, { backgroundColor: "#fff" }]}>
           <View style={styles.planHead}>
             <Text style={styles.planFormTitle}>
-              {planType === "expense" ? "Zaplanuj wydatek" : "Zaplanuj wpływ"}
+              {t(planType === "expense" ? "Zaplanuj wydatek" : "Zaplanuj wpływ")}
             </Text>
-            <Pressable onPress={resetPlan} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("Zamknij")} onPress={resetPlan} hitSlop={8}>
               <MaterialCommunityIcons name="close" size={20} color="#6b5f6a" />
             </Pressable>
           </View>
@@ -186,17 +197,17 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
             {showOwner ? (
               <OwnerPicker members={members} value={planMemberId} onChange={setPlanMemberId} />
             ) : null}
-            <Text style={styles.fieldLabel}>Data</Text>
+            <Text style={styles.fieldLabel}>{t("Data")}</Text>
             <Pressable
               onPress={() => setDateOpen(true)}
               style={[styles.dateBtn, { borderColor: surfaces.border, backgroundColor: surfaces.surface }]}
             >
               <MaterialCommunityIcons name="calendar" size={18} color={accent} />
-              <Text style={styles.dateBtnText}>{formatDay(planDate)}</Text>
+              <Text style={styles.dateBtnText}>{formatDay(planDate, locale)}</Text>
             </Pressable>
             <TextInput
               mode="outlined"
-              label="Kwota"
+              label={t("Kwota")}
               value={planAmount}
               onChangeText={setPlanAmount}
               keyboardType="decimal-pad"
@@ -206,7 +217,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
             />
             <TextInput
               mode="outlined"
-              label="Nazwa (opcjonalnie)"
+              label={t("Nazwa (opcjonalnie)")}
               value={planName}
               onChangeText={setPlanName}
               style={styles.field}
@@ -215,7 +226,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
             />
             <CategoryPicker type={planType} value={planCategory} onChange={setPlanCategory} />
             <Pressable onPress={() => void onSendPlan()} style={[styles.sendPlan, { backgroundColor: accent }]}>
-              <Text style={styles.sendPlanText}>Wrzuć do budżetu i na czat</Text>
+              <Text style={styles.sendPlanText}>{t("Wrzuć do budżetu i na czat")}</Text>
             </Pressable>
           </ScrollView>
           <DateTimePickerModal
@@ -227,8 +238,8 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
               setDateOpen(false);
             }}
             onCancel={() => setDateOpen(false)}
-            confirmTextIOS="Wybierz"
-            cancelTextIOS="Anuluj"
+            locale={locale} confirmTextIOS={t("Wybierz")}
+            cancelTextIOS={t("Anuluj")}
           />
         </View>
       ) : (
@@ -236,17 +247,17 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
           <View style={styles.planActions}>
             <Pressable onPress={() => setPlanType("expense")} style={styles.planChip}>
               <MaterialCommunityIcons name="minus-circle-outline" size={16} color={accent} />
-              <Text style={[styles.planChipText, { color: accent }]}>Wydatek</Text>
+              <Text style={[styles.planChipText, { color: accent }]}>{t("Wydatek")}</Text>
             </Pressable>
             <Pressable onPress={() => setPlanType("income")} style={styles.planChip}>
               <MaterialCommunityIcons name="plus-circle-outline" size={16} color={accent} />
-              <Text style={[styles.planChipText, { color: accent }]}>Wpływ</Text>
+              <Text style={[styles.planChipText, { color: accent }]}>{t("Wpływ")}</Text>
             </Pressable>
           </View>
           <View style={styles.row}>
             <TextInput
               mode="outlined"
-              placeholder="Napisz do wątku…"
+              placeholder={t("Napisz do wątku…")}
               value={draft}
               onChangeText={setDraft}
               style={styles.draft}
@@ -255,6 +266,8 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
               dense
             />
             <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("Wyślij wiadomość")}
               onPress={() => void onSendText()}
               disabled={!draft.trim()}
               style={[styles.send, { backgroundColor: accent, opacity: draft.trim() ? 1 : 0.5 }]}

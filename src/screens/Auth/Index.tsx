@@ -1,3 +1,4 @@
+import { useTranslation } from "../../i18n/messages";
 import { SCREEN_TOP_RADIUS } from "../../helpers/colors";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -28,6 +29,7 @@ type AuthScreenProps = {
 };
 
 const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
+  const t = useTranslation();
   const { accent, surfaces } = useAccent();
   const navigation = useNavigation();
   const { user, login, register, confirmSetup, verifyLogin } = useAuth();
@@ -84,27 +86,27 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
 
     if (mode === "register") {
       if (trimmedName.length < 2) {
-        Alert.alert("Uzupełnij dane", "Podaj imię.");
+        Alert.alert(t("Uzupełnij dane"), t("Podaj imię."));
         return;
       }
       if (trimmedUser.length < 3) {
-        Alert.alert("Uzupełnij dane", "Nazwa użytkownika musi mieć co najmniej 3 znaki.");
+        Alert.alert(t("Uzupełnij dane"), t("Nazwa użytkownika musi mieć co najmniej 3 znaki."));
         return;
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-        Alert.alert("Uzupełnij dane", "Podaj prawidłowy adres e-mail.");
+        Alert.alert(t("Uzupełnij dane"), t("Podaj prawidłowy adres e-mail."));
         return;
       }
       if (pass.length < 8) {
-        Alert.alert("Uzupełnij dane", "Hasło musi mieć co najmniej 8 znaków.");
+        Alert.alert(t("Uzupełnij dane"), t("Hasło musi mieć co najmniej 8 znaków."));
         return;
       }
       if (pass !== passRepeat) {
-        Alert.alert("Uzupełnij dane", "Hasła nie są takie same.");
+        Alert.alert(t("Uzupełnij dane"), t("Hasła nie są takie same."));
         return;
       }
     } else if (trimmedUser.length < 3 || pass.length < 8) {
-      Alert.alert("Uzupełnij dane", "Podaj nazwę użytkownika i hasło (min. 8 znaków).");
+      Alert.alert(t("Uzupełnij dane"), t("Podaj nazwę użytkownika i hasło (min. 8 znaków)."));
       return;
     }
 
@@ -134,7 +136,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
         }
       }
     } catch (error) {
-      Alert.alert("Nie udało się", apiErrorMessage(error, "Sprawdź dane i połączenie z serwerem."));
+      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Sprawdź dane i połączenie z serwerem.")));
     } finally {
       setBusy(false);
     }
@@ -154,7 +156,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
         await verifyLogin({ challengeToken, code, password: password.trim() });
       }
     } catch (error) {
-      Alert.alert("Nie udało się", apiErrorMessage(error, "Nieprawidłowy kod 2FA."));
+      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nieprawidłowy kod 2FA.")));
     } finally {
       setBusy(false);
     }
@@ -165,21 +167,21 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
 
   const headline =
     step === "setup"
-      ? "Zamek na budżet"
+      ? t("Zamek na budżet")
       : step === "verify"
-        ? "Sześć cyfr i jesteś w środku"
+        ? t("Sześć cyfr i jesteś w środku")
         : mode === "login"
-          ? "Wejdź do swoich liczb"
+          ? t("Wejdź do swoich liczb")
           : "Nowe konto, ten sam spokój";
 
   const deck =
     step === "setup"
-      ? "Zeskanuj kod aplikacją Authenticator. Potem ten zamek otworzy tylko Twój telefon."
+      ? t("Zeskanuj kod aplikacją Authenticator. Potem ten zamek otworzy tylko Twój telefon.")
       : step === "verify"
-        ? "Kod zmienia się co 30 sekund. Wpisz ten, który widzisz teraz."
+        ? t("Kod zmienia się co 30 sekund. Wpisz ten, który widzisz teraz.")
         : mode === "login"
-          ? "Jedno hasło i 2FA — dla Ciebie, rodziny albo firmy."
-          : "Załóż konto albo wejdź kodem zaproszenia do budżetu rodziny lub firmy.";
+          ? t("Jedno hasło i 2FA — dla Ciebie, rodziny albo firmy.")
+          : t("Załóż konto albo wejdź kodem zaproszenia do budżetu rodziny lub firmy.");
 
   const iconName =
     step === "setup" || step === "verify" ? "shield-key-outline" : mode === "login" ? "key-variant" : "cloud-outline";
@@ -219,7 +221,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                       style={[styles.segmentItem, mode === "login" && { backgroundColor: accent }]}
                     >
                       <Text style={[styles.segmentText, mode === "login" && styles.segmentTextOn]}>
-                        Logowanie
+                        {t("Logowanie")}
                       </Text>
                     </Pressable>
                     <Pressable
@@ -227,7 +229,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                       style={[styles.segmentItem, mode === "register" && { backgroundColor: accent }]}
                     >
                       <Text style={[styles.segmentText, mode === "register" && styles.segmentTextOn]}>
-                        Nowe konto
+                        {t("Nowe konto")}
                       </Text>
                     </Pressable>
                   </View>
@@ -236,7 +238,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                     {mode === "register" ? (
                       <TextInput
                         mode="outlined"
-                        label="Imię"
+                        label={t("Imię")}
                         value={displayName}
                         onChangeText={setDisplayName}
                         autoCapitalize="words"
@@ -249,7 +251,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                     ) : null}
                     <TextInput
                       mode="outlined"
-                      label="Nazwa użytkownika"
+                      label={t("Nazwa użytkownika")}
                       value={username}
                       onChangeText={setUsername}
                       autoCapitalize="none"
@@ -278,7 +280,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                     ) : null}
                     <TextInput
                       mode="outlined"
-                      label="Hasło"
+                      label={t("Hasło")}
                       value={password}
                       onChangeText={setPassword}
                       secureTextEntry={!showPassword}
@@ -301,7 +303,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                       <>
                         <TextInput
                           mode="outlined"
-                          label="Powtórz hasło"
+                          label={t("Powtórz hasło")}
                           value={passwordConfirm}
                           onChangeText={setPasswordConfirm}
                           secureTextEntry={!showPassword}
@@ -314,12 +316,12 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                           outlineStyle={styles.outline}
                         />
                         {passwordConfirm.length > 0 && !passwordsMatch ? (
-                          <Text style={styles.fieldError}>Hasła nie są takie same</Text>
+                          <Text style={styles.fieldError}>{t("Hasła nie są takie same")}</Text>
                         ) : null}
                         <TextInput
                           mode="outlined"
-                          label="Kod zaproszenia (opcjonalnie)"
-                          placeholder="Gdy dołączasz do rodziny lub firmy"
+                          label={t("Kod zaproszenia (opcjonalnie)")}
+                          placeholder={t("Gdy dołączasz do rodziny lub firmy")}
                           value={inviteCode}
                           onChangeText={setInviteCode}
                           autoCapitalize="characters"
@@ -342,7 +344,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                     style={[styles.cta, { backgroundColor: accent, opacity: busy ? 0.7 : 1 }]}
                   >
                     <Text style={styles.ctaText}>
-                      {busy ? "Chwila…" : mode === "login" ? "Otwórz budżet" : "Załóż konto"}
+                      {busy ? "Chwila…" : mode === "login" ? t("Otwórz budżet") : t("Załóż konto")}
                     </Text>
                     <MaterialCommunityIcons name="arrow-right" size={20} color="#fff" />
                   </Pressable>
@@ -354,7 +356,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                       <View style={styles.qrFrame}>
                         <QRCode value={totp.otpauthUrl} size={168} />
                       </View>
-                      <Text style={styles.secretLabel}>Klucz ręczny</Text>
+                      <Text style={styles.secretLabel}>{t("Klucz ręczny")}</Text>
                       <Text style={styles.secret}>{totp.secret}</Text>
                       <Pressable
                         onPress={() => {
@@ -381,7 +383,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                     </View>
                   ) : null}
 
-                  <Text style={styles.otpLabel}>Kod z aplikacji</Text>
+                  <Text style={styles.otpLabel}>{t("Kod z aplikacji")}</Text>
                   <Pressable onPress={() => otpRef.current?.focus()} style={styles.otpRow}>
                     {Array.from({ length: 6 }).map((_, index) => {
                       const filled = Boolean(code[index]);
@@ -419,11 +421,11 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                     disabled={!canSubmitCode}
                     style={[styles.cta, { backgroundColor: canSubmitCode ? accent : surfaces.border }]}
                   >
-                    <Text style={styles.ctaText}>{busy ? "Sprawdzam…" : "Potwierdź kod"}</Text>
+                    <Text style={styles.ctaText}>{busy ? "Sprawdzam…" : t("Potwierdź kod")}</Text>
                     <MaterialCommunityIcons name="shield-check-outline" size={20} color="#fff" />
                   </Pressable>
                   <Pressable onPress={() => goMode(mode)} style={styles.textBack}>
-                    <Text style={[styles.textBackLabel, { color: accent }]}>Zmień dane logowania</Text>
+                    <Text style={[styles.textBackLabel, { color: accent }]}>{t("Zmień dane logowania")}</Text>
                   </Pressable>
                 </>
               )}

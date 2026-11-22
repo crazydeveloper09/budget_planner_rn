@@ -1,3 +1,5 @@
+import { useLanguage } from "../../i18n/language";
+import { useTranslation } from "../../i18n/messages";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, IconButton, ProgressBar, Text, TextInput } from "react-native-paper";
@@ -13,7 +15,7 @@ import { newLoanId } from "../../db/loans";
 import { Loan } from "../../db/loanTypes";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
 import { assessLoanBudget, dueDate, estimatedApr, loanSchedule, remainingPrincipal, roundMoney, suggestInstallment } from "../../helpers/loans";
-import { formatPln } from "../../helpers/money";
+import { useMoney } from "../../helpers/useMoney";
 import { CategoryTiles } from "../../components/CategoryPicker";
 
 type LoanRoutes = { Loans: undefined; NewLoan: undefined; EditLoan: { id: string }; LoanDetails: { id: string } };
@@ -52,9 +54,11 @@ function Progress({ total, remaining }: { total: number; remaining: number }) {
 }
 
 function AmountSplit({ total, remaining }: { total: number; remaining: number }) {
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   return <View style={styles.split}>
-    <Text style={styles.label}>Spłacono: <Text style={styles.cardTitle}>{formatPln(total - remaining)}</Text></Text>
-    <Text style={styles.label}>Pozostało: <Text style={styles.cardTitle}>{formatPln(remaining)}</Text></Text>
+    <Text style={styles.label}>{t("Spłacono:")}{" "}<Text style={styles.cardTitle}>{formatMoney(total - remaining)}</Text></Text>
+    <Text style={styles.label}>{t("Pozostało:")}{" "}<Text style={styles.cardTitle}>{formatMoney(remaining)}</Text></Text>
   </View>;
 }
 
@@ -71,8 +75,8 @@ function numeric(value: string) {
   return /^\d+(\.\d{1,2})?$/.test(clean) ? Number(clean) : NaN;
 }
 
-function dayLabel(date: string) {
-  return parsePickedDate(date).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" });
+function dayLabel(date: string, locale: string) {
+  return parsePickedDate(date).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 }
 
 function Field({ label, value, onChange, text = false }: { label: string; value: string; onChange: (value: string) => void; text?: boolean }) {
@@ -82,16 +86,18 @@ function Field({ label, value, onChange, text = false }: { label: string; value:
 }
 
 function DateField({ label, date, onChange, maximumDate }: { label: string; date: string; onChange: (date: string) => void; maximumDate?: Date }) {
+  const { locale } = useLanguage();
+  const t = useTranslation();
   const [open, setOpen] = useState(false);
   const { accent, surfaces } = useAccent();
   return (
     <>
       <Button mode="outlined" icon="calendar" textColor={accent} style={[styles.fieldOutline, { borderColor: surfaces.border }]} onPress={() => setOpen(true)}>
-        {label} · {dayLabel(date)}
+        {label} · {dayLabel(date, locale)}
       </Button>
       <DateTimePickerModal mode="date" isVisible={open} date={parsePickedDate(date)} maximumDate={maximumDate}
         onCancel={() => setOpen(false)} onConfirm={(picked) => { setOpen(false); onChange(toIsoDate(picked)); }}
-        confirmTextIOS="Wybierz" cancelTextIOS="Anuluj" />
+        locale={locale} confirmTextIOS={t("Wybierz")} cancelTextIOS={t("Anuluj")} />
     </>
   );
 }
@@ -114,6 +120,9 @@ function LoanChoices({ value, onValueChange, buttons }: {
 }
 
 function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>; existing?: Loan }) {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { currency, formatMoney } = useMoney();
   const nameOnly = Boolean(existing && (existing.payments.length || existing.skipped.length));
   const calculator = !onSave;
   const { accent, surfaces } = useAccent();
@@ -199,7 +208,7 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
     const today = toIsoDate(new Date());
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e9 || !Number.isFinite(buffer) || firstDue <= today ||
         (targetInstallment.trim() && (!Number.isFinite(target) || target <= 0))) {
-      Alert.alert("Uzupełnij dane", "Podaj kwotę pożyczki, rezerwę i przyszły termin pierwszej raty.");
+      Alert.alert(t("Uzupełnij dane"), `Podaj kwotę pożyczki, rezerwę i przyszły termin pierwszej raty.`);
       return;
     }
     const maximum = suggestInstallment(profile, entries, loans, firstDue, buffer, true, today);
@@ -228,12 +237,12 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
     }
   };
 
-  const categoryPicker = <CategoryTiles label="Kategoria zobowiązania" categories={LOAN_CATEGORIES} value={category} onChange={setCategory} />;
+  const categoryPicker = <CategoryTiles label={t("Kategoria zobowiązania")} categories={LOAN_CATEGORIES} value={category} onChange={setCategory} />;
   if (nameOnly) return <>
-    <Field label="Nazwa zobowiązania" value={name} onChange={setName} text />
+    <Field label={t("Nazwa zobowiązania")} value={name} onChange={setName} text />
     {categoryPicker}
     <Text style={styles.label}>To zobowiązanie ma już rozliczone raty. Oprocentowanie i kwoty przyszłych rat kredytu zmienisz w harmonogramie.</Text>
-    <Button mode="contained" buttonColor={accent} disabled={!name.trim() || saving} loading={saving} onPress={() => void save()}>Zapisz zmiany</Button>
+    <Button mode="contained" buttonColor={accent} disabled={!name.trim() || saving} loading={saving} onPress={() => void save()}>{t("Zapisz zmiany")}</Button>
   </>;
 
   return (
@@ -259,41 +268,41 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
         setInstallment("");
       }} buttons={[{ value: "terms", label: "Warunki kredytu" }, { value: "contract", label: "Kwoty z umowy" }]} /> : null}
       {!calculator ? <>
-        <Field label="Nazwa zobowiązania" value={name} onChange={setName} text />
+        <Field label={t("Nazwa zobowiązania")} value={name} onChange={setName} text />
         {categoryPicker}
       </> : null}
-      <Field label={contractTotalOnly ? "Całkowita kwota pozostała do spłaty (zł)" : "Otrzymana kwota (zł)"} value={principal} onChange={setPrincipal} />
+      <Field label={contractTotalOnly ? `Całkowita kwota pozostała do spłaty (${currency})` : `Otrzymana kwota (${currency})`} value={principal} onChange={setPrincipal} />
       {!calculator || credit ? <DateField label={contractTotalOnly ? "Data stanu zadłużenia" : "Wypłata środków"} date={disbursedOn} onChange={setDisbursedOn} /> : null}
-      <DateField label="Pierwsza rata" date={firstDue} onChange={setFirstDue} />
+      <DateField label={t("Pierwsza rata")} date={firstDue} onChange={setFirstDue} />
       {!credit && !calculator ? <>
-        <Text style={styles.cardTitle}>Sposób spłaty</Text>
+        <Text style={styles.cardTitle}>{t("Sposób spłaty")}</Text>
         <LoanChoices value={repayment} onValueChange={setRepayment} buttons={[
           { value: "fixed", label: "Stała rata" }, { value: "date", label: "Do konkretnej daty" },
         ]} />
-        {byDate ? <DateField label="Spłata do" date={targetDate} onChange={setTargetDate} /> : null}
+        {byDate ? <DateField label={t("Spłata do")} date={targetDate} onChange={setTargetDate} /> : null}
       </> : null}
-      {credit && !contractTotalOnly && !installment.trim() ? <Field label="Okres spłaty (miesiące)" value={months} onChange={setMonths} /> : null}
-      {hasCreditTerms ? <Field label="Oprocentowanie nominalne (%)" value={annualRate} onChange={setAnnualRate} /> : null}
-      {!byDate && (credit || !calculator) ? <Field label={!credit ? "Miesięczna rata (zł)" : contractTotalOnly ? "Rata z umowy (zł)" : "Rata z umowy (zł, opcjonalnie)"} value={installment} onChange={setInstallment} /> : null}
+      {credit && !contractTotalOnly && !installment.trim() ? <Field label={t("Okres spłaty (miesiące)")} value={months} onChange={setMonths} /> : null}
+      {hasCreditTerms ? <Field label={t("Oprocentowanie nominalne (%)")} value={annualRate} onChange={setAnnualRate} /> : null}
+      {!byDate && (credit || !calculator) ? <Field label={!credit ? `Miesięczna rata (${currency})` : contractTotalOnly ? `Rata z umowy (${currency})` : `Rata z umowy (${currency}, opcjonalnie)`} value={installment} onChange={setInstallment} /> : null}
       {hasCreditTerms ? (
         <>
-          <Button mode="text" icon={feesOpen ? "chevron-up" : "chevron-down"} textColor={accent} onPress={() => setFeesOpen(!feesOpen)}>Prowizje i ubezpieczenie</Button>
+          <Button mode="text" icon={feesOpen ? "chevron-up" : "chevron-down"} textColor={accent} onPress={() => setFeesOpen(!feesOpen)}>{t("Prowizje i ubezpieczenie")}</Button>
           {feesOpen ? <>
-            <Field label="Prowizja doliczona do kapitału (zł)" value={financedFee} onChange={setFinancedFee} />
-            <Field label="Koszty zapłacone przy wypłacie (zł)" value={upfrontFee} onChange={setUpfrontFee} />
-            <Field label="Ubezpieczenie i opłaty miesięczne (zł)" value={monthlyFee} onChange={setMonthlyFee} />
+            <Field label={`Prowizja doliczona do kapitału (${currency})`} value={financedFee} onChange={setFinancedFee} />
+            <Field label={`Koszty zapłacone przy wypłacie (${currency})`} value={upfrontFee} onChange={setUpfrontFee} />
+            <Field label={`Ubezpieczenie i opłaty miesięczne (${currency})`} value={monthlyFee} onChange={setMonthlyFee} />
           </> : null}
         </>
       ) : null}
       {calculator ? (
         <View style={[styles.card, { backgroundColor: surfaces.surface }]}>
-          <Field label="Rezerwa bezpieczeństwa (zł)" value={reserve} onChange={setReserve} />
-          {!credit ? <Field label="Rata do sprawdzenia (opcjonalnie)" value={targetInstallment} onChange={setTargetInstallment} /> : null}
+          <Field label={`Rezerwa bezpieczeństwa (${currency})`} value={reserve} onChange={setReserve} />
+          {!credit ? <Field label={t("Rata do sprawdzenia (opcjonalnie)")} value={targetInstallment} onChange={setTargetInstallment} /> : null}
         </View>
       ) : null}
       {calculator ? <Button mode="contained" icon="calculator" buttonColor={accent}
         style={styles.primaryButton} contentStyle={styles.primaryContent}
-        disabled={!Number.isFinite(buffer) || (credit && !draft)} onPress={calculate}>Oblicz ratę</Button> : null}
+        disabled={!Number.isFinite(buffer) || (credit && !draft)} onPress={calculate}>{t("Oblicz ratę")}</Button> : null}
       {calculator && !credit && visibleResult ? (
         <View style={styles.choiceRow}>
           {visibleResult.options.map((payment, index) => {
@@ -301,10 +310,10 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
             return <View key={index} style={[styles.resultCard, { backgroundColor: index === 0 ? surfaces.surface : surfaces.surfaceStrong }]}>
               <MaterialCommunityIcons name={index === 0 ? "shield-outline" : "timer-outline"} size={23} color={accent} />
               <Text style={styles.cardTitle}>{index === 0 ? "Większa rezerwa" : "Szybsza spłata"}</Text>
-              <Text style={[styles.cardTitle, { color: accent }]}>{formatPln(payment)} / mies.</Text>
-              <Text style={styles.label}>{duration > 0 ? `${duration} mies. · do ${dayLabel(dueDate(firstDue, duration - 1))}` : "Brak miejsca w budżecie na dodatkową ratę."}</Text>
+              <Text style={[styles.cardTitle, { color: accent }]}>{formatMoney(payment)}{" "}{t("/ mies.")}</Text>
+              <Text style={styles.label}>{duration > 0 ? `${duration} mies. · do ${dayLabel(dueDate(firstDue, duration - 1), locale)}` : "Brak miejsca w budżecie na dodatkową ratę."}</Text>
               {optionAssessments[index] ? <Text style={styles.label}>{optionAssessments[index]!.gap > 0
-                ? `Do rezerwy zabraknie ${formatPln(optionAssessments[index]!.gap)}`
+                ? `Do rezerwy zabraknie ${formatMoney(optionAssessments[index]!.gap)}`
                 : "Mieści się w prognozie"}</Text> : null}
             </View>;
           })}
@@ -314,32 +323,32 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
         <View style={[styles.hint, { backgroundColor: surfaces.surface }]}>
           <LoanIcon name="calendar-check-outline" />
           <View style={[styles.grow, styles.loanCopy]}>
-            <Text style={[styles.cardTitle, { color: accent }]}>{credit ? "Pierwsza rata" : "Szacowany czas spłaty"}</Text>
-            <Text style={[styles.title, { color: accent }]}>{credit ? formatPln(rows[0].amount) : `${rows.length} mies.`}</Text>
-            <Text style={styles.label}>{credit ? `Łącznie ${formatPln(total)} · ${rows.length} rat` : `Miesięczna rata ${formatPln(rows[0].amount)}`}</Text>
-            <Text style={styles.label}>Koniec spłaty {dayLabel(rows[rows.length - 1].date)}</Text>
-            {hasCreditTerms ? <Text style={styles.label}>Szacunkowe RRSO {apr === null ? "—" : apr.toLocaleString("pl-PL", { maximumFractionDigits: 2 }) + "%"}</Text> : null}
+            <Text style={[styles.cardTitle, { color: accent }]}>{credit ? t("Pierwsza rata") : "Szacowany czas spłaty"}</Text>
+            <Text style={[styles.title, { color: accent }]}>{credit ? formatMoney(rows[0].amount) : `${rows.length} mies.`}</Text>
+            <Text style={styles.label}>{credit ? `Łącznie ${formatMoney(total)} · ${rows.length} rat` : `Miesięczna rata ${formatMoney(rows[0].amount)}`}</Text>
+            <Text style={styles.label}>{t("Koniec spłaty")}{" "}{dayLabel(rows[rows.length - 1].date, locale)}</Text>
+            {hasCreditTerms ? <Text style={styles.label}>Szacunkowe RRSO {apr === null ? "—" : apr.toLocaleString(locale, { maximumFractionDigits: 2 }) + "%"}</Text> : null}
           </View>
         </View>
       ) : draft && !payable && (!calculator || visibleResult) ? <Text style={styles.label}>Podana rata nie spłaca zobowiązania w ciągu 600 miesięcy.</Text> : null}
       {visibleResult && (!credit || payable) ? (
         <View style={[styles.card, { backgroundColor: surfaces.surface }]}>
-          <Text style={styles.title}>{credit ? "Czy budżet udźwignie ratę?" : `Ocena raty ${formatPln(assessedPayment)}`}</Text>
+          <Text style={styles.title}>{credit ? "Czy budżet udźwignie ratę?" : `Ocena raty ${formatMoney(assessedPayment)}`}</Text>
           {!credit && !target && !visibleResult.options[1] ? <Text style={styles.label}>Rata przy spłacie pożyczki w 12 miesięcy.</Text> : null}
           {assessment ? <>
             <Text style={styles.cardTitle}>{assessment.gap > 0 ? "Rata przekracza możliwości budżetu w prognozie" : "Rata mieści się w prognozie budżetu"}</Text>
-            <Text style={styles.label}>Najniższe saldo {formatPln(assessment.minimum)} · rezerwa {formatPln(buffer)}</Text>
-            {assessment.firstShortfall ? <Text style={styles.label}>Pierwszy spadek poniżej rezerwy {dayLabel(assessment.firstShortfall)}. Największy niedobór {formatPln(assessment.gap)}.</Text> : null}
+            <Text style={styles.label}>Najniższe saldo {formatMoney(assessment.minimum)} · rezerwa {formatMoney(buffer)}</Text>
+            {assessment.firstShortfall ? <Text style={styles.label}>Pierwszy spadek poniżej rezerwy {dayLabel(assessment.firstShortfall, locale)}. Największy niedobór {formatMoney(assessment.gap)}.</Text> : null}
             {assessment.gap > 0 && assessment.suggestions.length > 0 ? <>
               <Text style={styles.cardTitle}>Gdzie sprawdzić wydatki</Text>
               {assessment.suggestions.map((item) => (
-                <Text key={item.category} style={styles.label}>{item.category} · średnio {formatPln(item.amount)} / mies. · 20% mniej to {formatPln(item.reduction)} / mies.</Text>
+                <Text key={item.category} style={styles.label}>{t(item.category)} · średnio {formatMoney(item.amount)} / mies. · 20% mniej to {formatMoney(item.reduction)}{" "}{t("/ mies.")}</Text>
               ))}
               <Text style={styles.label}>{assessment.gapWithCuts > 0
-                ? `Po takiej redukcji w prognozie nadal zabraknie ${formatPln(assessment.gapWithCuts)} do rezerwy.`
+                ? `Po takiej redukcji w prognozie nadal zabraknie ${formatMoney(assessment.gapWithCuts)} do rezerwy.`
                 : "Przy takiej redukcji prognoza utrzymuje rezerwę."}</Text>
             </> : assessment.gap > 0 ? <Text style={styles.label}>W historii brakuje wydatków z kategorii, dla których można oszacować oszczędności.</Text> : null}
-            <Text style={styles.label}>Prognoza do {dayLabel(assessment.horizon)}. {assessment.trackedMonths
+            <Text style={styles.label}>Prognoza do {dayLabel(assessment.horizon, locale)}. {assessment.trackedMonths
               ? `Szacunek wydatków zmiennych na podstawie ${assessment.trackedMonths} mies. historii.`
               : "Brak historii wydatków zmiennych. Ocena opiera się na zapisanym planie."}</Text>
           </> : <Text style={styles.label}>{profile?.walletBalance == null
@@ -349,7 +358,7 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
       ) : null}
       {!calculator ? <Button mode="contained" buttonColor={accent} style={styles.primaryButton} contentStyle={styles.primaryContent}
         disabled={!payable || !name.trim() || saving} loading={saving} onPress={() => void save()}>
-        {existing ? "Zapisz zmiany" : "Dodaj zobowiązanie"}
+        {existing ? t("Zapisz zmiany") : t("Dodaj zobowiązanie")}
       </Button> : null}
     </>
   );
@@ -358,6 +367,9 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
 type Dialog = "overpay" | "rate" | "pay" | "override";
 
 function LoanDetails({ loan }: { loan: Loan }) {
+  const { locale } = useLanguage();
+  const t = useTranslation();
+  const { currency, formatMoney } = useMoney();
   const navigation = useNavigation<LoanNavigation>();
   const [expanded, setExpanded] = useState<number | null>(null);
   const { accent, surfaces } = useAccent();
@@ -403,15 +415,15 @@ function LoanDetails({ loan }: { loan: Loan }) {
   };
 
   const undo = (key: string) => Alert.alert("Cofnąć spłatę?", "Powiązany wydatek zostanie wycofany, a pozostałe zadłużenie przeliczone.", [
-    { text: "Anuluj", style: "cancel" },
-    { text: "Cofnij spłatę", onPress: () => void mutate({ type: "undo", key }) },
+    { text: t("Anuluj"), style: "cancel" },
+    { text: t("Cofnij spłatę"), onPress: () => void mutate({ type: "undo", key }) },
   ]);
-  const dialogTitle = dialog === "pay" ? "Zaksięguj ratę" : dialog === "overpay" ? "Dodaj nadpłatę" : dialog === "rate" ? "Zmień oprocentowanie" : "Wpisz ratę z umowy";
+  const dialogTitle = dialog === "pay" ? t("Zaksięguj ratę") : dialog === "overpay" ? t("Dodaj nadpłatę") : dialog === "rate" ? t("Zmień oprocentowanie") : "Wpisz ratę z umowy";
 
   useLayoutEffect(() => {
     navigation.setOptions({
       title: loan.name,
-      headerRight: () => <IconButton icon="pencil-outline" iconColor="#fff" accessibilityLabel="Edytuj zobowiązanie"
+      headerRight: () => <IconButton icon="pencil-outline" iconColor="#fff" accessibilityLabel={t("Edytuj zobowiązanie")}
         style={styles.headerEdit}
         disabled={busy} onPress={() => navigation.navigate("EditLoan", { id: loan.id })} />,
     });
@@ -426,7 +438,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
           <LoanIcon name={loanIconName(loan)} />
           <View style={styles.grow}>
             <Text style={styles.cardTitle}>{loan.name}</Text>
-            <Text style={styles.total}>{formatPln(total)}</Text>
+            <Text style={styles.total}>{formatMoney(total)}</Text>
           </View>
           {loan.kind === "private" ? <Text style={styles.badge}>0% odsetek</Text> : null}
         </View>
@@ -435,16 +447,16 @@ function LoanDetails({ loan }: { loan: Loan }) {
       </View>
       <View style={[styles.stats, { borderColor: surfaces.border }]}>
         {([
-          ["calendar-check-outline", "Rata", next ? formatPln(next.amount) : "—"],
+          ["calendar-check-outline", t("Rata"), next ? formatMoney(next.amount) : "—"],
           ["database-outline", "Pozostało", String(pendingRows.length)],
-          ["calendar-end-outline", "Koniec spłaty", endDate && hasEndDate ? parsePickedDate(endDate).toLocaleDateString("pl-PL", { month: "short", year: "numeric" }) : "—"],
+          ["calendar-end-outline", t("Koniec spłaty"), endDate && hasEndDate ? parsePickedDate(endDate).toLocaleDateString(locale, { month: "short", year: "numeric" }) : "—"],
         ] as const).map(([icon, label, value]) => <View key={label} style={styles.stat}>
           <MaterialCommunityIcons name={icon} size={24} color={accent} />
           <Text style={styles.label}>{label}</Text>
           <Text style={styles.cardTitle}>{value}</Text>
         </View>)}
       </View>
-      <Text style={styles.title}>Harmonogram spłaty</Text>
+      <Text style={styles.title}>{t("Harmonogram spłaty")}</Text>
       <View style={styles.schedule}>
         {rows.slice(0, limit).map((row) => {
           const active = row.number === next?.number;
@@ -472,20 +484,20 @@ function LoanDetails({ loan }: { loan: Loan }) {
               </Pressable>}
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
                 onPress={() => setExpanded(open ? null : row.number)} style={styles.scheduleCopy}>
-                <Text style={[styles.cardTitle, styles.grow]}>Rata {row.number}</Text>
-                <Text style={[styles.label, styles.grow]}>{dayLabel(row.date)}</Text>
-                <Text style={styles.cardTitle}>{formatPln(row.amount)}</Text>
+                <Text style={[styles.cardTitle, styles.grow]}>{t("Rata")}{" "}{row.number}</Text>
+                <Text style={[styles.label, styles.grow]}>{dayLabel(row.date, locale)}</Text>
+                <Text style={styles.cardTitle}>{formatMoney(row.amount)}</Text>
               </Pressable>
             </View>
             {open ? <View style={styles.scheduleDetails}>
-              {row.payment ? <Text style={styles.label}>Zapłacona {dayLabel(row.payment.date)}</Text> : null}
-              {row.skipped ? <Text style={styles.label}>Pominięta</Text> : null}
-              {loan.kind === "credit" && !loan.contractTotalOnly ? <Text style={styles.label}>Kapitał {formatPln(row.principal)} · odsetki {formatPln(row.interest)} · opłaty {formatPln(row.fees)}</Text> : null}
-              {row.payment ? <Button compact textColor={accent} disabled={busy} onPress={() => undo(row.payment!.key)}>Cofnij spłatę</Button>
-                : row.skipped ? <Button compact textColor={accent} disabled={busy} onPress={() => void mutate({ type: "unskip", number: row.number })}>Cofnij pominięcie</Button>
+              {row.payment ? <Text style={styles.label}>{t("Zapłacona")}{" "}{dayLabel(row.payment.date, locale)}</Text> : null}
+              {row.skipped ? <Text style={styles.label}>{t("Pominięta")}</Text> : null}
+              {loan.kind === "credit" && !loan.contractTotalOnly ? <Text style={styles.label}>Kapitał {formatMoney(row.principal)} · odsetki {formatMoney(row.interest)} · opłaty {formatMoney(row.fees)}</Text> : null}
+              {row.payment ? <Button compact textColor={accent} disabled={busy} onPress={() => undo(row.payment!.key)}>{t("Cofnij spłatę")}</Button>
+                : row.skipped ? <Button compact textColor={accent} disabled={busy} onPress={() => void mutate({ type: "unskip", number: row.number })}>{t("Cofnij pominięcie")}</Button>
                 : active ? <View style={styles.inline}>
-                  <Button compact textColor={accent} disabled={busy} onPress={() => openDialog("pay")}>Zaksięguj ratę</Button>
-                  {row.date <= today ? <Button compact textColor={accent} disabled={busy} onPress={() => void mutate({ type: "skip", number: row.number, date: today })}>Pomiń</Button> : null}
+                  <Button compact textColor={accent} disabled={busy} onPress={() => openDialog("pay")}>{t("Zaksięguj ratę")}</Button>
+                  {row.date <= today ? <Button compact textColor={accent} disabled={busy} onPress={() => void mutate({ type: "skip", number: row.number, date: today })}>{t("Pomiń")}</Button> : null}
                 </View> : null}
             </View> : null}
           </View>;
@@ -502,16 +514,16 @@ function LoanDetails({ loan }: { loan: Loan }) {
           <Text style={[styles.label, styles.grow]}>Przypomnienia o ratach: 7, 3 i 1 dzień przed terminem.</Text>
         </View>
       </> : null}
-      {remaining > 0 ? <Button mode="outlined" icon="plus-circle-outline" textColor={accent} disabled={busy} onPress={() => openDialog("overpay")}>Dodaj nadpłatę</Button> : null}
+      {remaining > 0 ? <Button mode="outlined" icon="plus-circle-outline" textColor={accent} disabled={busy} onPress={() => openDialog("overpay")}>{t("Dodaj nadpłatę")}</Button> : null}
       {next && loan.kind === "credit" ? <View style={styles.heading}>
-        {!loan.contractTotalOnly ? <Button textColor={accent} disabled={busy} onPress={() => openDialog("rate")}>Zmień oprocentowanie</Button> : null}
-        <Button textColor={accent} disabled={busy} onPress={() => openDialog("override")}>Rata z umowy</Button>
+        {!loan.contractTotalOnly ? <Button textColor={accent} disabled={busy} onPress={() => openDialog("rate")}>{t("Zmień oprocentowanie")}</Button> : null}
+        <Button textColor={accent} disabled={busy} onPress={() => openDialog("override")}>{t("Rata z umowy")}</Button>
       </View> : null}
-      {history.length ? <Text style={styles.title}>Nadpłaty</Text> : null}
+      {history.length ? <Text style={styles.title}>{t("Nadpłaty")}</Text> : null}
       {history.map((payment) => (
         <View key={payment.key} style={[styles.card, { backgroundColor: surfaces.surface }]}>
-          <Text style={styles.cardTitle}>{formatPln(payment.amount)} · {dayLabel(payment.date)}</Text>
-          <Button compact textColor={accent} disabled={busy} onPress={() => undo(payment.key)}>Cofnij nadpłatę</Button>
+          <Text style={styles.cardTitle}>{formatMoney(payment.amount)} · {dayLabel(payment.date, locale)}</Text>
+          <Button compact textColor={accent} disabled={busy} onPress={() => undo(payment.key)}>{t("Cofnij nadpłatę")}</Button>
         </View>
       ))}
       {dialog ? <Modal visible transparent animationType="fade" onRequestClose={() => { if (!busy) setDialog(null); }}>
@@ -520,21 +532,21 @@ function LoanDetails({ loan }: { loan: Loan }) {
             <View accessibilityViewIsModal style={styles.dialog}>
               <View style={styles.heading}>
                 <Text style={[styles.title, styles.grow]}>{dialogTitle}</Text>
-                <IconButton icon="close" accessibilityLabel="Zamknij" disabled={busy} onPress={() => setDialog(null)} />
+                <IconButton icon="close" accessibilityLabel={t("Zamknij")} disabled={busy} onPress={() => setDialog(null)} />
               </View>
               {dialog === "pay" ? <Text style={styles.label}>{paymentRow
-                ? `Rata ${paymentRow.number} · ${formatPln(paymentRow.amount)}`
+                ? `Rata ${paymentRow.number} · ${formatMoney(paymentRow.amount)}`
                 : "Harmonogram się zmienił. Zamknij okno i wybierz aktualną ratę."}</Text> : null}
-              {dialog !== "pay" ? <Field label={dialog === "rate" ? "Oprocentowanie (%)" : "Kwota (zł)"} value={value} onChange={setValue} /> : null}
-              {dialog === "rate" || dialog === "override" ? <Field label="Numer raty" value={number} onChange={setNumber} /> : (
-                <DateField label="Data płatności" date={date} onChange={setDate} maximumDate={parsePickedDate(today)} />
+              {dialog !== "pay" ? <Field label={dialog === "rate" ? t("Oprocentowanie (%)") : `Kwota (${currency})`} value={value} onChange={setValue} /> : null}
+              {dialog === "rate" || dialog === "override" ? <Field label={t("Numer raty")} value={number} onChange={setNumber} /> : (
+                <DateField label={t("Data płatności")} date={date} onChange={setDate} maximumDate={parsePickedDate(today)} />
               )}
               <Button mode="contained" buttonColor={accent} disabled={busy || (dialog === "pay" && !paymentRow)} loading={busy} onPress={() => {
                 if (dialog === "pay" && paymentRow) void mutate({ type: "pay", number: paymentRow.number, date });
                 else if (dialog === "overpay") void mutate({ type: "overpay", amount: numeric(value), date, key: overpayKey.current });
                 else if (dialog === "rate") void mutate({ type: "rate", number: numeric(number), rate: numeric(value) });
                 else if (dialog === "override") void mutate({ type: "override", number: numeric(number), amount: numeric(value) });
-              }}>Zapisz</Button>
+              }}>{t("Zapisz")}</Button>
             </View>
           </KeyboardAvoidingView>
         </SafeAreaView>
@@ -553,6 +565,7 @@ export function NewLoanScreen() {
 }
 
 export function EditLoanScreen() {
+  const t = useTranslation();
   const navigation = useNavigation<LoanNavigation>();
   const { params } = useRoute<RouteProp<LoanRoutes, "EditLoan">>();
   const { loans, changeLoan } = useFinance();
@@ -561,17 +574,20 @@ export function EditLoanScreen() {
     const { id, name, category, rateChanges, installmentOverrides, payments, skipped, ...terms } = value;
     await changeLoan(id, { type: "edit", name, category, terms: payments.length || skipped.length ? undefined : terms });
     navigation.goBack();
-  }} /> : <Text style={styles.label}>Zobowiązanie jest niedostępne.</Text>}</LoanPage>;
+  }} /> : <Text style={styles.label}>{t("Zobowiązanie jest niedostępne.")}</Text>}</LoanPage>;
 }
 
 export function LoanDetailsScreen() {
+  const t = useTranslation();
   const { params } = useRoute<RouteProp<LoanRoutes, "LoanDetails">>();
   const { loans } = useFinance();
   const loan = loans.find((item) => item.id === params.id);
-  return <LoanPage>{loan ? <LoanDetails key={loan.id} loan={loan} /> : <Text style={styles.label}>Zobowiązanie jest niedostępne.</Text>}</LoanPage>;
+  return <LoanPage>{loan ? <LoanDetails key={loan.id} loan={loan} /> : <Text style={styles.label}>{t("Zobowiązanie jest niedostępne.")}</Text>}</LoanPage>;
 }
 
 export default function LoansScreen() {
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const navigation = useNavigation<LoanNavigation>();
   const { accent, surfaces } = useAccent();
   const { loans } = useFinance();
@@ -581,7 +597,7 @@ export default function LoansScreen() {
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: () => <IconButton icon="plus" iconColor="#fff" accessibilityLabel="Dodaj zobowiązanie" onPress={() => navigation.navigate("NewLoan")} />,
+      headerRight: () => <IconButton icon="plus" iconColor="#fff" accessibilityLabel={t("Dodaj zobowiązanie")} onPress={() => navigation.navigate("NewLoan")} />,
     });
   }, [navigation]);
 
@@ -600,8 +616,8 @@ export default function LoansScreen() {
         <View style={styles.inline}>
           <LoanIcon name="database-outline" filled />
           <View style={styles.grow}>
-            <Text style={styles.cardTitle}>Łączne zobowiązania</Text>
-            <Text style={styles.total}>{formatPln(total)}</Text>
+            <Text style={styles.cardTitle}>{t("Łączne zobowiązania")}</Text>
+            <Text style={styles.total}>{formatMoney(total)}</Text>
           </View>
         </View>
         <Progress total={total} remaining={remaining} />
@@ -615,12 +631,12 @@ export default function LoansScreen() {
           <LoanIcon name={loanIconName(loan)} />
           <View style={[styles.grow, styles.loanCopy]}>
             <Text style={styles.loanTitle}>{loan.name}</Text>
-            <Text style={styles.label}>{next ? `Rata: ${formatPln(next.amount)} · ` : ""}Pozostało: {formatPln(balance)}</Text>
+            <Text style={styles.label}>{next ? `Rata: ${formatMoney(next.amount)} · ` : ""}{t("Pozostało:")}{" "}{formatMoney(balance)}</Text>
             <Progress total={loan.principal + loan.financedFee} remaining={balance} />
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
         </Pressable>;
-      })}</View> : <Button mode="contained" buttonColor={accent} icon="plus" onPress={() => navigation.navigate("NewLoan")}>Dodaj pierwsze zobowiązanie</Button>}
+      })}</View> : <Button mode="contained" buttonColor={accent} icon="plus" onPress={() => navigation.navigate("NewLoan")}>{t("Dodaj pierwsze zobowiązanie")}</Button>}
     </>}
   </LoanPage>;
 }

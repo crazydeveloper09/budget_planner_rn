@@ -8,7 +8,7 @@ function load(file, deps) {
   return mod.exports;
 }
 const { currentWallet } = load('src/helpers/wallet.ts', {});
-let profile = { id: 1, name: 'Test', accountType: 'personal', walletBalance: 1000, walletAfterId: 40, walletHistory: [{ id: 'initial', before: null, after: 1000 }] };
+let profile = { id: 1, name: 'Test', accountType: 'personal', currency: 'EUR', walletBalance: 1000, walletAfterId: 40, walletHistory: [{ id: 'initial', before: null, after: 1000 }] };
 let entries = [{ id: 40, date: '2026-11-01', type: 'expense', name: 'Old', category: 'Other', amount: 200, regular: false, memberId: null }, { id: 41, date: '2026-11-02', type: 'expense', name: 'New', category: 'Other', amount: 50, regular: false, memberId: null }];
 let remote, imports = 0, nextId = 100, online = true, requests = 0;
 const storage = new Map();
@@ -39,7 +39,10 @@ const deps = {
  const history = JSON.stringify(profile.walletHistory);
  assert.equal(currentWallet(profile, entries), 950);
  await sync.pushSqliteBudget();
+ assert.equal(remote.e2e.plain.profile.currency, 'EUR');
+ profile = { ...profile, currency: 'PLN' };
  await sync.pullCloudBudgetIntoSqlite();
+ assert.equal(profile.currency, 'EUR', 'Import must restore the budget currency');
  assert.equal(currentWallet(profile, entries), 950, 'Import must preserve balance despite new SQLite IDs');
  assert.equal(JSON.stringify(profile.walletHistory), history, 'Sync must preserve wallet history');
  await sync.pullCloudBudgetIntoSqlite();

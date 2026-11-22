@@ -98,6 +98,7 @@ export async function createProfile(
   input: {
     name: string;
     accountType: AccountType;
+    currency?: string;
     dailySaldo?: number;
     walletBalance?: number | null;
     walletSetOn?: string | null;
@@ -117,7 +118,7 @@ export async function createProfile(
   const walletHistory = input.walletHistory ?? (walletBalance == null ? [] : [{ id: newWalletAdjustmentId(), date: walletSetOn ?? toIsoDate(new Date()), createdAt: new Date().toISOString(), before: null, after: walletBalance }]);
   const result = await database.runAsync(
     "INSERT INTO users (name, account_type, dailySaldo, currency, wallet_balance, wallet_set_on, wallet_after_id, wallet_recurring_month, wallet_history) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    [input.name.trim(), input.accountType, dailySaldo, "PLN", walletBalance, walletSetOn, walletAfterId, walletRecurringMonth, JSON.stringify(walletHistory)]
+    [input.name.trim(), input.accountType, dailySaldo, input.currency ?? "PLN", walletBalance, walletSetOn, walletAfterId, walletRecurringMonth, JSON.stringify(walletHistory)]
   );
   const id = Number(result.lastInsertRowId);
   await setActiveProfileId(id);
@@ -129,7 +130,7 @@ export async function createProfile(
       name: input.name.trim(),
       accountType: input.accountType,
       dailySaldo,
-      currency: "PLN",
+      currency: input.currency ?? "PLN",
       walletBalance,
       walletSetOn,
       walletAfterId,
@@ -144,6 +145,7 @@ export async function updateProfile(
   input: {
     name?: string;
     accountType?: AccountType;
+    currency?: string;
     dailySaldo?: number;
     walletBalance?: number | null;
     walletSetOn?: string | null;
@@ -174,8 +176,8 @@ export async function updateProfile(
     walletHistory = [...walletHistory, { id: newWalletAdjustmentId(), date: toIsoDate(new Date()), createdAt: new Date().toISOString(), before, after: walletBalance }];
   }
   await database.runAsync(
-    "UPDATE users SET name = ?, account_type = ?, dailySaldo = ?, wallet_balance = ?, wallet_set_on = ?, wallet_after_id = ?, wallet_recurring_month = ?, wallet_history = ? WHERE id = ?",
-    [name, accountType, dailySaldo, walletBalance, walletSetOn, walletAfterId, walletRecurringMonth, JSON.stringify(walletHistory), Number(id)]
+    "UPDATE users SET name = ?, account_type = ?, dailySaldo = ?, currency = ?, wallet_balance = ?, wallet_set_on = ?, wallet_after_id = ?, wallet_recurring_month = ?, wallet_history = ? WHERE id = ?",
+    [name, accountType, dailySaldo, input.currency ?? current.currency, walletBalance, walletSetOn, walletAfterId, walletRecurringMonth, JSON.stringify(walletHistory), Number(id)]
   );
   return getProfileById(id);
 }

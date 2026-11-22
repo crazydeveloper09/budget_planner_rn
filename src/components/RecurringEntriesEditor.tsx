@@ -1,10 +1,12 @@
+import { useTranslation } from "../i18n/messages";
 import React, { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAccent } from "../contexts/ThemeContext";
 import { Member, NewTransaction, Transaction, TransactionType } from "../db/interfaces";
-import { formatPln, parseAmount } from "../helpers/money";
+import { parseAmount } from "../helpers/money";
+import { useMoney } from "../helpers/useMoney";
 import { ownerLabel } from "../helpers/owners";
 import { recurringDate, recurringExpensePaid } from "../helpers/spendingPlan";
 import CategoryPicker from "./CategoryPicker";
@@ -42,6 +44,8 @@ export default function RecurringEntriesEditor({
   entries = [],
   onConfirmPayment,
 }: RecurringEntriesEditorProps) {
+  const t = useTranslation();
+  const { formatMoney } = useMoney();
   const { accent, surfaces } = useAccent();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -100,7 +104,7 @@ export default function RecurringEntriesEditor({
           ) : null}
           <TextInput
             mode="outlined"
-            label="Kwota"
+            label={t("Kwota")}
             placeholder="np. 1800"
             value={amount}
             onChangeText={setAmount}
@@ -111,7 +115,7 @@ export default function RecurringEntriesEditor({
           />
           <TextInput
             mode="outlined"
-            label="Nazwa (opcjonalnie)"
+            label={t("Nazwa (opcjonalnie)")}
             placeholder={kind === "expense" ? "np. Czynsz za mieszkanie" : "np. Pensja Ani"}
             value={name}
             onChangeText={setName}
@@ -140,9 +144,9 @@ export default function RecurringEntriesEditor({
           {items.map((item) => (
             <View key={item.id} style={[styles.row, { backgroundColor: surfaces.surface, borderColor: surfaces.border }]}>
               <View style={styles.rowCopy}>
-                <Text style={styles.personName}>{item.name || item.category}</Text>
+                <Text style={styles.personName}>{item.name || t(item.category)}</Text>
                 <Text style={styles.personMeta}>
-                  {item.category} · {formatPln(item.amount)} / miesiąc
+                  {t(item.category)} · {formatMoney(item.amount)}{" "}{t("/ miesiąc")}{" "}
                   {` · ${recurringDate(item, month).getDate()}. dzień miesiąca`}
                   {showOwnerPicker ? ` · ${ownerLabel(item.memberId, members)}` : ""}
                 </Text>

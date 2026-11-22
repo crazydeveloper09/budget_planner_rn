@@ -1,8 +1,10 @@
 const fs = require("fs");
 const path = require("path");
 
-function resolveGoogleServicesFile() {
-  const fromEnv = process.env.GOOGLE_SERVICES_JSON;
+function resolveGoogleServicesFile(isDevelopment) {
+  const fromEnv = isDevelopment
+    ? process.env.GOOGLE_SERVICES_JSON_DEV
+    : process.env.GOOGLE_SERVICES_JSON;
   if (fromEnv) {
     if (fs.existsSync(fromEnv)) return fromEnv;
     const dest = path.join(__dirname, ".google-services.generated.json");
@@ -12,7 +14,8 @@ function resolveGoogleServicesFile() {
     fs.writeFileSync(dest, contents);
     return dest;
   }
-  // `eas build` ewaluuje config lokalnie; gitignore'owany plik nie wpadnie do archiwum.
+  if (isDevelopment) return undefined;
+  // EAS evaluates the config locally before loading build-time secrets.
   // Na builderze jest sekret GOOGLE_SERVICES_JSON (typ file).
   if (process.env.EAS_BUILD === "true") return undefined;
   const local = path.join(__dirname, "google-services.json");
@@ -20,11 +23,20 @@ function resolveGoogleServicesFile() {
 }
 
 module.exports = ({ config }) => {
-  const googleServicesFile = resolveGoogleServicesFile();
+  const isDevelopment = process.env.APP_VARIANT === "development";
+  const googleServicesFile = resolveGoogleServicesFile(isDevelopment);
   return {
     ...config,
+    name: isDevelopment ? "Budget Planner Dev" : config.name,
+    scheme: isDevelopment ? "budgetplanner-dev" : config.scheme,
+    plugins: [...(config.plugins ?? []), ["expo-dev-client", { addGeneratedScheme: false }]],
+    ios: {
+      ...config.ios,
+      ...(isDevelopment ? { bundleIdentifier: `${config.ios.bundleIdentifier}.dev` } : {}),
+    },
     android: {
       ...(config.android ?? {}),
+      ...(isDevelopment ? { package: `${config.android.package}.dev` } : {}),
       ...(googleServicesFile ? { googleServicesFile } : {}),
     },
   };

@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import React from "react";
 import { Alert, Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
@@ -11,6 +12,7 @@ type ReceiptAttachProps = {
 };
 
 const ReceiptAttach: React.FC<ReceiptAttachProps> = ({ uris, onChange }) => {
+  const t = useTranslation();
   const { accent, surfaces } = useAccent();
 
   const add = async () => {
@@ -32,7 +34,7 @@ const ReceiptAttach: React.FC<ReceiptAttachProps> = ({ uris, onChange }) => {
         style={[styles.addBtn, { borderColor: accent, backgroundColor: surfaces.surface }]}
       >
         <MaterialCommunityIcons name="camera-plus-outline" size={18} color={accent} />
-        <Text style={[styles.addLabel, { color: accent }]}>Dodaj paragon</Text>
+        <Text style={[styles.addLabel, { color: accent }]}>{t("Dodaj paragon")}</Text>
       </Pressable>
       {uris.length > 0 ? (
         <View style={styles.thumbs}>

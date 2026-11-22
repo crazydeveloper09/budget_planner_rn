@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
@@ -20,6 +21,7 @@ function initials(name: string) {
 }
 
 export default function OwnerPicker({ members, value, onChange }: OwnerPickerProps) {
+  const t = useTranslation();
   const { accent, surfaces } = useAccent();
   const selected = value ?? SHARED_OWNER_ID;
 
@@ -28,18 +30,18 @@ export default function OwnerPicker({ members, value, onChange }: OwnerPickerPro
   }
 
   const options = [
-    { id: SHARED_OWNER_ID, label: "Wspólny", hint: "Cała rodzina", kind: "shared" as const },
+    { id: SHARED_OWNER_ID, label: t("Wspólny"), hint: t("Cała rodzina"), kind: "shared" as const },
     ...members.map((member) => ({
       id: member.id,
       label: member.name,
-      hint: "Członek rodziny",
+      hint: t(member.role === "employee" ? "Pracownik" : "Członek rodziny"),
       kind: "person" as const,
     })),
   ];
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>Dla kogo</Text>
+      <Text style={styles.label}>{t("Dla kogo")}</Text>
       <View style={styles.list}>
         {options.map((option) => {
           const isSelected = option.id === selected;

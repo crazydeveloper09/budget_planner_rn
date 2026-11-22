@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { View, StyleSheet } from "react-native";
 import { useAccent } from "../contexts/ThemeContext";
@@ -14,6 +15,7 @@ import { getStackScreenOptions } from "./stackOptions";
 const Stack = createNativeStackNavigator();
 
 const UserNavigator = () => {
+  const t = useTranslation();
   const { accent } = useAccent();
   return (
     <View style={styles.root}>
@@ -21,48 +23,48 @@ const UserNavigator = () => {
         <Stack.Screen
           name="User Index"
           component={UserIndexScreen}
-          options={{ headerTitle: "Profil" }}
+          options={{ headerTitle: t("Profil") }}
         />
-        <Stack.Screen name="MyShops" component={MyShopsScreen} options={{ headerTitle: "Moje sklepy" }} />
+        <Stack.Screen name="MyShops" component={MyShopsScreen} options={{ headerTitle: t("Moje sklepy") }} />
         <Stack.Screen
           name="GoalDetails"
           component={GoalDetailsScreen}
-          options={{ headerTitle: "Plan osiągnięcia celu" }}
+          options={{ headerTitle: t("Plan osiągnięcia celu") }}
         />
         <Stack.Screen
           name="DailyBudget"
           component={DailyBudgetScreen}
-          options={{ headerTitle: "Cel i oszczędności" }}
+          options={{ headerTitle: t("Cel i oszczędności") }}
         />
         <Stack.Screen
           name="WalletHistory"
           component={WalletHistoryScreen}
-          options={{ headerTitle: "Historia portfela" }}
+          options={{ headerTitle: t("Historia portfela") }}
         />
         <Stack.Screen
           name="Loans"
           component={LoansScreen}
-          options={{ headerTitle: "Kredyty i pożyczki" }}
+          options={{ headerTitle: t("Kredyty i pożyczki") }}
         />
         <Stack.Screen
           name="NewLoan"
           component={NewLoanScreen}
-          options={{ title: "Nowe zobowiązanie" }}
+          options={{ title: t("Nowe zobowiązanie") }}
         />
         <Stack.Screen
           name="EditLoan"
           component={EditLoanScreen}
-          options={{ title: "Edytuj zobowiązanie" }}
+          options={{ title: t("Edytuj zobowiązanie") }}
         />
         <Stack.Screen
           name="LoanDetails"
           component={LoanDetailsScreen}
-          options={{ title: "Harmonogram spłaty" }}
+          options={{ title: t("Harmonogram spłaty") }}
         />
         <Stack.Screen
           name="FamilyRankings"
           component={RankingsScreen}
-          options={{ headerTitle: "Ranking rodziny" }}
+          options={{ headerTitle: t("Ranking rodziny") }}
         />
       </Stack.Navigator>
     </View>

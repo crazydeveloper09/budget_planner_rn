@@ -1,3 +1,4 @@
+import { useTranslation } from "../i18n/messages";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { View, StyleSheet } from "react-native";
 import { useAccent } from "../contexts/ThemeContext";
@@ -6,9 +7,15 @@ import ThreadScreen from "../screens/Chat/Thread";
 import { roundedScreenLayout } from "./RoundedScreen";
 import { getStackScreenOptions } from "./stackOptions";
 
-const Stack = createNativeStackNavigator();
+export type ChatStackParams = {
+  ChatTopics: undefined;
+  ChatThread: { topicId: string; title: string };
+};
+
+const Stack = createNativeStackNavigator<ChatStackParams>();
 
 const ChatNavigator = () => {
+  const t = useTranslation();
   const { accent } = useAccent();
   return (
     <View style={styles.root}>
@@ -16,12 +23,12 @@ const ChatNavigator = () => {
         <Stack.Screen
           name="ChatTopics"
           component={TopicsScreen}
-          options={{ headerTitle: "Czat" }}
+          options={{ headerTitle: t("Czat") }}
         />
         <Stack.Screen
           name="ChatThread"
           component={ThreadScreen}
-          options={{ headerTitle: "Temat" }}
+          options={{ headerTitle: t("Temat") }}
         />
       </Stack.Navigator>
     </View>
