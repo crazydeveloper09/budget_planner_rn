@@ -1,12 +1,14 @@
+import type { AppColors } from "../../helpers/colors";
 import { useLanguage } from "../../i18n/language";
 import React from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { getPrivacyPolicy } from "../../helpers/privacyPolicy";
 import { privacyPolicyUrl } from "../../helpers/support";
 
 const PrivacyScreen: React.FC = () => {
+  const styles = useThemeStyles(createStyles);
   const { language } = useLanguage();
   const policy = getPrivacyPolicy(language);
   const { accent } = useAccent();
@@ -33,10 +35,10 @@ const PrivacyScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 20,
@@ -45,12 +47,12 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "MontserratSemiBold",
     fontSize: 24,
-    color: "#1f1220",
+    color: colors.text,
   },
   updated: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 8,
     marginBottom: 16,
   },
@@ -60,13 +62,13 @@ const styles = StyleSheet.create({
   heading: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
     marginBottom: 8,
   },
   body: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#3d323c",
+    color: colors.secondary,
     lineHeight: 22,
     marginBottom: 8,
   },

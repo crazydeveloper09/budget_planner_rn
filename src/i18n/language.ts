@@ -11,6 +11,16 @@ export const languages = [
 ] as const;
 
 export type Language = (typeof languages)[number][0];
+export type LanguagePreference = Language | "system";
+
+export function matchPreferredLanguage(languageTags: readonly string[]): Language {
+  for (const tag of languageTags) {
+    const base = tag.trim().toLowerCase().split(/[-_]/)[0];
+    const match = languages.find(([code]) => code === base);
+    if (match) return match[0];
+  }
+  return "pl";
+}
 
 export const defaultCurrencyByLanguage: Readonly<Record<Language, string>> = {
   pl: "PLN",
@@ -25,8 +35,9 @@ export const defaultCurrencyByLanguage: Readonly<Record<Language, string>> = {
 export const LanguageContext = createContext<{
   language: Language;
   locale: string;
-  setLanguage: (language: Language) => void;
-}>({ language: "pl", locale: "pl-PL", setLanguage: () => {} });
+  languagePreference: LanguagePreference;
+  setLanguage: (preference: LanguagePreference) => void;
+}>({ language: "pl", locale: "pl-PL", languagePreference: "system", setLanguage: () => {} });
 
 export function useLanguage() {
   return useContext(LanguageContext);

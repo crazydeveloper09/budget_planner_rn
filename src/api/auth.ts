@@ -28,6 +28,7 @@ export async function loginAccount(input: {
 export async function confirmTwoFactor(input: {
   setupToken: string;
   code: string;
+  accountType?: AccountType;
 }): Promise<SessionPayload> {
   const { data } = await api.post("/auth/2fa/confirm", input);
   return data;
@@ -36,6 +37,7 @@ export async function confirmTwoFactor(input: {
 export async function verifyTwoFactor(input: {
   challengeToken: string;
   code: string;
+  accountType?: AccountType;
 }): Promise<SessionPayload> {
   const { data } = await api.post("/auth/2fa/verify", input);
   return data;
@@ -54,8 +56,8 @@ export async function fetchMe(): Promise<{
   return data;
 }
 
-export async function uploadUserWrap(wrap: Pick<E2eWrap, "salt" | "wrappedDek">): Promise<void> {
-  await api.post("/e2e/wraps", wrap);
+export async function uploadUserWrap(wrap: Pick<E2eWrap, "salt" | "wrappedDek">, signal?: AbortSignal): Promise<void> {
+  await api.post("/e2e/wraps", wrap, { signal });
 }
 
 export async function uploadInviteWrap(input: {
@@ -93,6 +95,14 @@ export async function createHousehold(input: {
   accountType: AccountType;
 }): Promise<{ household: CloudHousehold; accessToken?: string }> {
   const { data } = await api.post("/households", input);
+  return data;
+}
+
+export async function linkAdditionalBudget(
+  input: { name: string; accountType: AccountType; password: string; salt: string; wrappedDek: string },
+  signal: AbortSignal
+): Promise<SessionPayload & { needsInitialSync: boolean }> {
+  const { data } = await api.post("/households/linked", input, { signal });
   return data;
 }
 

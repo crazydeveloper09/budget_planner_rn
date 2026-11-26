@@ -15,6 +15,7 @@ export type UserDoc = {
   totpEnabled: boolean;
   familyMemberName: string | null;
   expoPushTokens: string[];
+  linkedBudgetPushTokens?: Map<string, string[]>;
 };
 
 const userSchema = new Schema<UserDoc>(
@@ -31,6 +32,7 @@ const userSchema = new Schema<UserDoc>(
     totpEnabled: { type: Boolean, default: false },
     familyMemberName: { type: String, default: null },
     expoPushTokens: { type: [String], default: [] },
+    linkedBudgetPushTokens: { type: Map, of: [String] },
   },
   { timestamps: true }
 );

@@ -11,10 +11,10 @@ const Stack = createNativeStackNavigator();
 
 const SettingsNavigator = () => {
   const t = useTranslation();
-  const { accent } = useAccent();
+  const { accentFill } = useAccent();
   return (
     <View style={styles.root}>
-      <Stack.Navigator screenLayout={roundedScreenLayout} screenOptions={getStackScreenOptions(accent)}>
+      <Stack.Navigator screenLayout={roundedScreenLayout} screenOptions={getStackScreenOptions(accentFill)}>
         <Stack.Screen
           name="Settings Index"
           component={SettingsIndexScreen}

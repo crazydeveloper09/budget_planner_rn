@@ -10,6 +10,7 @@ import { Server } from "socket.io";
 import { fileURLToPath } from "url";
 import { config } from "./config.js";
 import { attachRealtime } from "./lib/realtime.js";
+import { Household } from "./models/Household.js";
 import authRoutes from "./routes/auth.js";
 import householdRoutes from "./routes/household.js";
 import legalRoutes from "./routes/legal.js";
@@ -41,6 +42,7 @@ async function connectMongo() {
 
 async function main() {
   await connectMongo();
+  await Household.init();
   const app = express();
   const here = path.dirname(fileURLToPath(import.meta.url));
   app.set("trust proxy", 1);

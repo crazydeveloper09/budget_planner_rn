@@ -1,4 +1,5 @@
-import { NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import Constants from 'expo-constants';
 import { useFonts } from 'expo-font';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -8,13 +9,26 @@ import { AuthProvider } from './src/contexts/AuthContext';
 import { ChatProvider } from './src/contexts/ChatContext';
 import { FinanceProvider } from './src/contexts/FinanceContext';
 import { ProfileProvider } from './src/contexts/ProfileContext';
-import { ThemeProvider } from './src/contexts/ThemeContext';
+import { ThemeProvider, useAccent } from './src/contexts/ThemeContext';
 import ChatPushListener from './src/notifications/ChatPushListener';
 import { navigationRef } from './src/navigators/navigationRef';
 import RootNavigator from './src/navigators/Root';
 import LanguageProvider from './src/i18n/LanguageProvider';
+import RecoveryScreen from './src/recovery/RecoveryScreen';
 
 export default function App() {
+  if (Constants.expoConfig?.extra?.appVariant === 'recovery') {
+    return (
+      <SafeAreaProvider style={styles.root}>
+        <RecoveryScreen />
+      </SafeAreaProvider>
+    );
+  }
+
+  return <BudgetPlannerApp />;
+}
+
+function BudgetPlannerApp() {
   useFonts({
     'FontAwesome': require('./assets/fonts/FontAwesome.ttf'),
     'InterThin': require('./assets/fonts/inter/Inter-Thin.ttf'),
@@ -32,25 +46,45 @@ export default function App() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider style={styles.root}>
         <ThemeProvider>
-          <ErrorBoundary>
-            <AuthProvider>
-              <ProfileProvider>
-                <FinanceProvider>
-                  <ChatProvider>
-                    <LanguageProvider>
-                      <NavigationContainer ref={navigationRef}>
-                        <ChatPushListener />
-                        <RootNavigator />
-                      </NavigationContainer>
-                    </LanguageProvider>
-                  </ChatProvider>
-                </FinanceProvider>
-              </ProfileProvider>
-            </AuthProvider>
-          </ErrorBoundary>
+          <LanguageProvider>
+            <ErrorBoundary>
+              <AuthProvider>
+                <ProfileProvider>
+                  <FinanceProvider>
+                    <ChatProvider>
+                      <AppNavigation />
+                    </ChatProvider>
+                  </FinanceProvider>
+                </ProfileProvider>
+              </AuthProvider>
+            </ErrorBoundary>
+          </LanguageProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
+  );
+}
+
+function AppNavigation() {
+  const { accent, colors, isDark } = useAccent();
+  const base = isDark ? DarkTheme : DefaultTheme;
+  const theme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: accent,
+      background: colors.background,
+      card: colors.panel,
+      text: colors.text,
+      border: colors.divider,
+      notification: colors.negative,
+    },
+  };
+  return (
+    <NavigationContainer ref={navigationRef} theme={theme}>
+      <ChatPushListener />
+      <RootNavigator />
+    </NavigationContainer>
   );
 }
 

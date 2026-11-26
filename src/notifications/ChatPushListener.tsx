@@ -1,6 +1,8 @@
+import { useLanguage } from "../i18n/language";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 import { useAuth } from "../contexts/AuthContext";
+import { sessionSignal } from "../api/client";
 import { useProfile } from "../contexts/ProfileContext";
 import {
   configureChatNotificationHandler,
@@ -9,6 +11,7 @@ import {
 } from "./chatPush";
 
 export default function ChatPushListener() {
+  const { language } = useLanguage();
   const { isReady: authReady, user, household } = useAuth();
   const { isReady } = useProfile();
   const appReady = authReady && isReady;
@@ -19,15 +22,16 @@ export default function ChatPushListener() {
 
   useEffect(() => {
     if (!appReady || !user?.id || !household?.id) return;
+    const signal = sessionSignal();
     let cancelled = false;
     let registering = false;
     let retry: ReturnType<typeof setTimeout> | undefined;
     const register = async () => {
-      if (cancelled || registering) return;
+      if (cancelled || registering || signal.aborted) return;
       registering = true;
       clearTimeout(retry);
       try {
-        await registerChatPushToken();
+        await registerChatPushToken(language, signal);
       } catch {
         if (!cancelled) retry = setTimeout(() => void register(), 30000);
       } finally {
@@ -43,13 +47,13 @@ export default function ChatPushListener() {
       clearTimeout(retry);
       sub.remove();
     };
-  }, [appReady, user?.id, household?.id]);
+  }, [appReady, user?.id, household?.id, language]);
 
   useEffect(() => {
     if (!appReady) return;
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
-    void listenForChatNotificationResponse().then((stop) => {
+    void listenForChatNotificationResponse(household?.id).then((stop) => {
       if (cancelled) stop();
       else unsubscribe = stop;
     });
@@ -57,7 +61,7 @@ export default function ChatPushListener() {
       cancelled = true;
       unsubscribe?.();
     };
-  }, [appReady]);
+  }, [appReady, household?.id]);
 
   return null;
 }

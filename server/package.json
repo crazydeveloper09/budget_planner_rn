@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "budgets:audit": "node dist/scripts/auditBudgets.js",
+    "budgets:inspect": "node dist/scripts/inspectBudget.js",
+    "budgets:restore-family": "node dist/scripts/restoreFamilySnapshot.js",
+    "budgets:import-recovered": "node dist/scripts/importRecoveredFamily.js"
   },
   "engines": {
     "node": ">=20"

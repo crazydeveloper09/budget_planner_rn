@@ -1,7 +1,8 @@
+import tinycolor from "tinycolor2";
+import type { AppColors } from "../../helpers/colors";
 import { useLanguage } from "../../i18n/language";
 import { useTranslation } from "../../i18n/messages";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
-import tinycolor from "tinycolor2";
 import { toIsoDate } from "../../helpers/dates";
 import React, { useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -11,13 +12,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useProfile } from "../../contexts/ProfileContext";
 import { useFinance } from "../../contexts/FinanceContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { dailyLimitAmount } from "../../helpers/dailyLeftover";
 import { assessDailyGoal, recurringDate, spendingPlan } from "../../helpers/spendingPlan";
 import { parseAmount } from "../../helpers/money";
 import { useMoney } from "../../helpers/useMoney";
 
 export default function DailyBudgetScreen() {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { currency, formatMoney } = useMoney();
@@ -25,7 +27,7 @@ export default function DailyBudgetScreen() {
   const suggestedLimit = route.params?.suggestedLimit;
   const { profile, members, canAdmin, setDailySaldo, setMemberDailySaldo } = useProfile();
   const { entries } = useFinance();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors, accentFill } = useAccent();
   const { width } = useWindowDimensions();
   const ringSize = Math.min(326, Math.max(210, width - 48));
   const lightAccent = tinycolor(accent).brighten(20).saturate(16).toHexString();
@@ -55,7 +57,7 @@ export default function DailyBudgetScreen() {
   const monthBudget = goal == null ? null : goal * new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const monthRatio = monthBudget != null && monthBudget > 0 ? monthSpent / monthBudget : monthSpent > 0 ? 1 : 0;
   const negative = todayLeft != null && todayLeft < 0;
-  const status = negative ? "#a33343" : "#247249";
+  const status = negative ? colors.negative : colors.positive;
   const editLimit = () => {
     if (isFamily) setFamilyLimitsOpen(open => !open);
     else if (canAdmin && profile?.accountType === "personal") { setDraft(String(dailyLimitAmount(profile, members)).replace(".", ",")); setEditing(open => !open); }
@@ -89,14 +91,14 @@ export default function DailyBudgetScreen() {
           <Svg width={ringSize} height={ringSize} viewBox="0 0 320 320" style={styles.ringSvg}>
             <Defs><LinearGradient id="dailyProgress" x1="0%" y1="100%" x2="100%" y2="0%"><Stop offset="0" stopColor={accent} /><Stop offset="1" stopColor={lightAccent} /></LinearGradient></Defs>
             <Circle cx={160} cy={160} r={148} stroke={surfaces.border} strokeOpacity={0.4} strokeWidth={16} fill="none" />
-            {ratio > 0 ? <Circle cx={160} cy={160} r={148} stroke={negative ? "#b94b60" : "url(#dailyProgress)"} strokeWidth={16} fill="none" strokeLinecap="round" strokeDasharray={`${ratio * 929.911} 929.911`} rotation={-90} origin="160,160" /> : null}
+            {ratio > 0 ? <Circle cx={160} cy={160} r={148} stroke={negative ? colors.negative : "url(#dailyProgress)"} strokeWidth={16} fill="none" strokeLinecap="round" strokeDasharray={`${ratio * 929.911} 929.911`} rotation={-90} origin="160,160" /> : null}
           </Svg>
           <View style={styles.ringCenter}>
             <MaterialCommunityIcons name="piggy-bank-outline" size={36} color={accent} />
             <Text style={styles.ringLabel}>{isFamily ? t("Dzisiejszy limit rodziny") : t("Dzisiejszy limit")}</Text>
             <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.ringValue, { fontSize: ringSize * 0.12 }]}>{goal == null ? "—" : formatMoney(goal)}</Text>
             <Text style={styles.ringSpent}>{t("Wydano:")}{" "}{formatMoney(spentToday)}</Text>
-            <View style={[styles.remainingPill, { backgroundColor: negative ? "#f8dfe4" : "#daf0df" }]}><Text style={[styles.remainingText, { color: status }]}>{t(negative ? "Ponad limit:" : "Pozostało:")}{" "}{todayLeft == null ? "—" : formatMoney(Math.abs(todayLeft))}</Text></View>
+            <View style={[styles.remainingPill, { backgroundColor: negative ? colors.negativeSurface : colors.positiveSurface }]}><Text style={[styles.remainingText, { color: status }]}>{t(negative ? "Ponad limit:" : "Pozostało:")}{" "}{todayLeft == null ? "—" : formatMoney(Math.abs(todayLeft))}</Text></View>
           </View>
         </View>
         <View style={styles.tiles}>
@@ -104,10 +106,10 @@ export default function DailyBudgetScreen() {
             { icon: "cart-outline", label: t("Wydatki dziś"), value: spentToday, green: false },
             { icon: "bullseye-arrow", label: t("Dzienny limit"), value: goal, green: false },
             { icon: "database-outline", label: t(negative ? "Ponad limit" : "Z limitu zostaje"), value: todayLeft == null ? null : Math.abs(todayLeft), green: !negative },
-          ] as const).map((item, index) => <Pressable key={item.label} accessibilityRole={index === 1 ? "button" : undefined} accessibilityLabel={index === 1 ? t("Zmień dzienny limit") : undefined} disabled={index !== 1 || (!isFamily && (!canAdmin || profile?.accountType !== "personal"))} onPress={editLimit} style={[styles.tile, { backgroundColor: item.green ? "#e5f3e8" : surfaces.surface, borderColor: "rgba(255,255,255,0.8)" }]}>
-            <View style={[styles.tileIcon, { backgroundColor: item.green ? "#d2ead7" : surfaces.surfaceStrong }]}><MaterialCommunityIcons name={item.icon} size={23} color={item.green ? "#247249" : accent} /></View>
+          ] as const).map((item, index) => <Pressable key={item.label} accessibilityRole={index === 1 ? "button" : undefined} accessibilityLabel={index === 1 ? t("Zmień dzienny limit") : undefined} disabled={index !== 1 || (!isFamily && (!canAdmin || profile?.accountType !== "personal"))} onPress={editLimit} style={[styles.tile, { backgroundColor: item.green ? colors.positiveSurface : surfaces.surface, borderColor: colors.divider }]}>
+            <View style={[styles.tileIcon, { backgroundColor: item.green ? colors.positiveSurface : surfaces.surfaceStrong }]}><MaterialCommunityIcons name={item.icon} size={23} color={item.green ? colors.positive : accent} /></View>
             <Text style={styles.tileLabel}>{item.label}</Text>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue, { color: item.green ? "#247249" : index === 2 && negative ? "#a33343" : "#1f1220" }]}>{item.value == null ? "—" : formatMoney(item.value)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue, { color: item.green ? colors.positive : index === 2 && negative ? colors.negative : colors.text }]}>{item.value == null ? "—" : formatMoney(item.value)}</Text>
           </Pressable>)}
         </View>
         {canAdmin && profile?.accountType === "personal" && !editing ? <Button compact textColor={accent} icon="pencil-outline" onPress={editLimit}>{t("Zmień dzienny limit")}</Button> : null}
@@ -131,7 +133,7 @@ export default function DailyBudgetScreen() {
                 <Text style={styles.hint}>{t("Wspólny cel i prognoza uwzględniają wpisany limit. Zapisz, aby go zachować.")}</Text>
                 <View style={styles.actions}>
                   <Button disabled={saving} onPress={() => { setEditingMemberId(null); setDraft(""); }}>{t("Anuluj")}</Button>
-                  <Button style={styles.button} mode="contained" buttonColor={accent} loading={saving} disabled={saving || draftAmount == null} onPress={() => void saveMemberLimit()}>{t("Zapisz limit")}</Button>
+                  <Button style={styles.button} mode="contained" buttonColor={accentFill} textColor="#fff" loading={saving} disabled={saving || draftAmount == null} onPress={() => void saveMemberLimit()}>{t("Zapisz limit")}</Button>
                 </View>
               </View> : null}
             </View>)}
@@ -142,24 +144,24 @@ export default function DailyBudgetScreen() {
           <Text style={styles.hint}>{t("Prognoza poniżej aktualizuje się podczas wpisywania.")}</Text>
           <View style={styles.actions}>
             <Button disabled={saving} onPress={() => setEditing(false)}>{t("Anuluj")}</Button>
-            <Button style={styles.button} mode="contained" buttonColor={accent} loading={saving} disabled={saving || parseAmount(draft) == null} onPress={() => void save()}>{t("Zapisz cel")}</Button>
+            <Button style={styles.button} mode="contained" buttonColor={accentFill} textColor="#fff" loading={saving} disabled={saving || parseAmount(draft) == null} onPress={() => void save()}>{t("Zapisz cel")}</Button>
           </View>
         </View> : null}
       </View>
 
-      <View style={[styles.tabs, { backgroundColor: tinycolor.mix(accent, "#ffffff", 94).toHexString() }]}>
-        {(["month", "next"] as const).map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }} onPress={() => setPeriod(value)} style={[styles.tab, period === value && { backgroundColor: accent }]}>
+      <View style={[styles.tabs, { backgroundColor: surfaces.surface }]}>
+        {(["month", "next"] as const).map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: period === value }} onPress={() => setPeriod(value)} style={[styles.tab, period === value && { backgroundColor: accentFill }]}>
           <Text style={[styles.tabLabel, period === value && { color: "#fff" }]}>{value === "month" ? t("Do końca miesiąca") : t("Do kolejnego wpływu")}</Text>
         </Pressable>)}
       </View>
 
       {!plan ? <Text style={styles.hint}>{t("Ustaw stan portfela w profilu, aby zobaczyć prognozę.")}</Text> : !selected ? <Text style={styles.hint}>{t("Dodaj stały wpływ z dniem miesiąca w profilu, aby zobaczyć prognozę do kolejnego wpływu.")}</Text> : <>
-        <View style={[styles.forecast, { backgroundColor: surfaces.surface, borderColor: "rgba(255,255,255,0.85)" }]} accessibilityLiveRegion="polite">
+        <View style={[styles.forecast, { backgroundColor: surfaces.surface, borderColor: colors.divider }]} accessibilityLiveRegion="polite">
           <View style={styles.forecastTop}>
             <View style={[styles.forecastIcon, { backgroundColor: surfaces.surfaceStrong }]}><MaterialCommunityIcons name={assessment && assessment.savings < 0 ? "trending-down" : "trending-up"} size={29} color={accent} /></View>
             <View style={styles.forecastCopy}>
               <Text style={styles.resultTitle}>{assessment && assessment.savings < 0 ? t("Prognozowany niedobór") : period === "month" ? t("Prognoza na koniec miesiąca") : t("Prognoza do kolejnego wpływu")}</Text>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.savings, { color: assessment && assessment.savings < 0 ? "#a33343" : "#1f1220" }]}>{assessment ? formatMoney(Math.abs(assessment.savings)) : "—"}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.savings, { color: assessment && assessment.savings < 0 ? colors.negative : colors.text }]}>{assessment ? formatMoney(Math.abs(assessment.savings)) : "—"}</Text>
             </View>
           </View>
           <Text style={[styles.forecastHint, { borderTopColor: surfaces.border }]}>{assessment == null ? t("Wpisz poprawny dzienny limit.") : assessment.savings < 0 ? t("Przy tym limicie zabraknie środków.") : t("Szacowana nadwyżka po zaplanowanych wydatkach.")}</Text>
@@ -169,8 +171,8 @@ export default function DailyBudgetScreen() {
               <Text style={[styles.allowanceValue, { color: accent }]}>{formatMoney(selected.daily)}</Text>
             </View>
             {goal != null ? <View style={styles.allowanceStatus}>
-              <MaterialCommunityIcons name={goal > selected.daily ? "alert-circle-outline" : "check-circle-outline"} size={16} color={goal > selected.daily ? "#a33343" : "#247249"} />
-              <Text style={[styles.allowanceNote, { color: goal > selected.daily ? "#a33343" : "#247249" }]}>{goal > selected.daily ? t("Limit wyższy o {amount} / dzień", { amount: formatMoney(goal - selected.daily) }) : t("Twój limit mieści się w budżecie")}</Text>
+              <MaterialCommunityIcons name={goal > selected.daily ? "alert-circle-outline" : "check-circle-outline"} size={16} color={goal > selected.daily ? colors.negative : colors.positive} />
+              <Text style={[styles.allowanceNote, { color: goal > selected.daily ? colors.negative : colors.positive }]}>{goal > selected.daily ? t("Limit wyższy o {amount} / dzień", { amount: formatMoney(goal - selected.daily) }) : t("Twój limit mieści się w budżecie")}</Text>
             </View> : null}
           </View>
           <Text style={styles.periodNote}>{t("{count} dni od dzisiaj", { count: selected.days })}{period === "next" ? ` · ${t("bez dnia wpływu")}` : ""}</Text>
@@ -178,7 +180,7 @@ export default function DailyBudgetScreen() {
         <View style={styles.monthSection}>
           <View style={styles.monthHeading}><Text style={styles.sectionTitle}>{t("Postęp w miesiącu")}</Text><Text style={styles.hint}>{now.toLocaleDateString(locale, { month: "long", year: "numeric" })}</Text></View>
           <View style={styles.monthProgressRow}>
-            <View style={[styles.monthTrack, { backgroundColor: surfaces.border }]} accessibilityRole="progressbar" accessibilityLabel={t("Wykorzystanie miesięcznych limitów")} accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(monthRatio * 100)) }}><View style={[styles.monthFill, { width: `${Math.min(1, monthRatio) * 100}%`, backgroundColor: monthRatio > 1 ? "#b94b60" : accent }]} /></View>
+            <View style={[styles.monthTrack, { backgroundColor: surfaces.border }]} accessibilityRole="progressbar" accessibilityLabel={t("Wykorzystanie miesięcznych limitów")} accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(monthRatio * 100)) }}><View style={[styles.monthFill, { width: `${Math.min(1, monthRatio) * 100}%`, backgroundColor: monthRatio > 1 ? colors.negative : accentFill }]} /></View>
             <Text style={styles.monthPercent}>{Math.round(monthRatio * 100)}%</Text>
           </View>
           <View style={styles.monthHeading}><Text style={styles.hint}>{t("Wydano:")}{" "}{formatMoney(monthSpent)}</Text><Text style={styles.hint}>{t("z {amount}", { amount: monthBudget == null ? "—" : formatMoney(monthBudget) })}</Text></View>
@@ -194,11 +196,11 @@ export default function DailyBudgetScreen() {
   </KeyboardAvoidingView>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   dailyAllowance: { borderRadius: 13, padding: 13, gap: 10, marginVertical: 3 },
   allowanceHeading: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" },
   allowanceCopy: { flexGrow: 1, gap: 2 },
-  allowanceLabel: { fontFamily: "MontserratSemiBold", fontSize: 12, color: "#32213d" },
+  allowanceLabel: { fontFamily: "MontserratSemiBold", fontSize: 12, color: colors.secondary },
   allowanceValue: { fontFamily: "MontserratSemiBold", fontSize: 20, fontVariant: ["tabular-nums"] },
   allowanceStatus: { flexDirection: "row", gap: 6, alignItems: "center" },
   allowanceNote: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 17, flex: 1 },
@@ -206,15 +208,15 @@ const styles = StyleSheet.create({
   ring: { alignSelf: "center", alignItems: "center", justifyContent: "center", marginTop: 0, marginBottom: 2 },
   ringSvg: { position: "absolute" },
   ringCenter: { width: "76%", alignItems: "center", gap: 8 },
-  ringLabel: { fontFamily: "PoppinsRegular", fontSize: 14, textAlign: "center", color: "#24122e" },
-  ringValue: { fontFamily: "MontserratSemiBold", letterSpacing: -1.1, color: "#1d0c2a", width: "100%", textAlign: "center", fontVariant: ["tabular-nums"] },
-  ringSpent: { fontFamily: "PoppinsRegular", fontSize: 14, color: "#32213d" },
+  ringLabel: { fontFamily: "PoppinsRegular", fontSize: 14, textAlign: "center", color: colors.text },
+  ringValue: { fontFamily: "MontserratSemiBold", letterSpacing: -1.1, color: colors.text, width: "100%", textAlign: "center", fontVariant: ["tabular-nums"] },
+  ringSpent: { fontFamily: "PoppinsRegular", fontSize: 14, color: colors.secondary },
   remainingPill: { borderRadius: 22, paddingHorizontal: 13, paddingVertical: 7 },
   remainingText: { fontFamily: "MontserratSemiBold", fontSize: 12, textAlign: "center" },
   tiles: { flexDirection: "row", gap: 10 },
   tile: { flex: 1, minWidth: 0, alignItems: "center", paddingHorizontal: 7, paddingVertical: 13, borderRadius: 18, borderWidth: 1, gap: 6, shadowColor: "#45243f", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 5, elevation: 2 },
   tileIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", marginBottom: 2 },
-  tileLabel: { fontFamily: "PoppinsRegular", fontSize: 10, lineHeight: 16, textAlign: "center", color: "#32213d" },
+  tileLabel: { fontFamily: "PoppinsRegular", fontSize: 10, lineHeight: 16, textAlign: "center", color: colors.secondary },
   tileValue: { fontFamily: "MontserratSemiBold", fontSize: 16, width: "100%", textAlign: "center", fontVariant: ["tabular-nums"] },
   forecastTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   forecastIcon: { width: 46, height: 46, borderRadius: 15, alignItems: "center", justifyContent: "center" },
@@ -224,30 +226,30 @@ const styles = StyleSheet.create({
   monthProgressRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   monthTrack: { flex: 1, height: 12, borderRadius: 8, overflow: "hidden" },
   monthFill: { height: "100%", borderRadius: 8 },
-  monthPercent: { fontFamily: "MontserratSemiBold", fontSize: 18, color: "#24122e" },
-  smallHint: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 17, color: "#78677d" },
+  monthPercent: { fontFamily: "MontserratSemiBold", fontSize: 18, color: colors.text },
+  smallHint: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 17, color: colors.iconMuted },
   explanationCopy: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
   button: { borderRadius: 12 },
   inputOutline: { borderRadius: 12 },
-  forecastHint: { borderTopWidth: 1, paddingTop: 9, fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 22, color: "#6b5f6a" },
-  root: { flex: 1, backgroundColor: "#fff" },
+  forecastHint: { borderTopWidth: 1, paddingTop: 9, fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 22, color: colors.muted },
+  root: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, gap: 18, width: "100%", maxWidth: 640, alignSelf: "center" },
-  sectionTitle: { fontFamily: "MontserratSemiBold", fontSize: 16, lineHeight: 24, color: "#1f1220" },
+  sectionTitle: { fontFamily: "MontserratSemiBold", fontSize: 16, lineHeight: 24, color: colors.text },
   goalRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" },
-  unit: { fontFamily: "PoppinsRegular", fontSize: 13, color: "#6b5f6a" },
-  hint: { fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 21, color: "#6b5f6a" },
+  unit: { fontFamily: "PoppinsRegular", fontSize: 13, color: colors.muted },
+  hint: { fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 21, color: colors.muted },
   memberList: { gap: 20, marginTop: 8 },
   memberCard: { borderTopWidth: 1, paddingTop: 20, gap: 12 },
   memberCopy: { flex: 1, gap: 8 },
-  memberValue: { fontFamily: "PoppinsRegular", fontSize: 18, color: "#514452" },
+  memberValue: { fontFamily: "PoppinsRegular", fontSize: 18, color: colors.secondary },
   editForm: { gap: 14, marginTop: 12 },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: 12, flexWrap: "wrap" },
   tabs: { flexDirection: "row", padding: 4, borderRadius: 12, gap: 4 },
   tab: { flex: 1, paddingVertical: 12, borderRadius: 9, justifyContent: "center", alignItems: "center" },
-  tabLabel: { fontFamily: "MontserratSemiBold", fontSize: 12, lineHeight: 18, textAlign: "center", color: "#514452" },
+  tabLabel: { fontFamily: "MontserratSemiBold", fontSize: 12, lineHeight: 18, textAlign: "center", color: colors.secondary },
   forecast: { borderRadius: 20, borderWidth: 1, padding: 16, gap: 9, shadowColor: "#45243f", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 5, elevation: 2 },
   resultTitle: { fontFamily: "MontserratSemiBold", fontSize: 14, lineHeight: 21, flexShrink: 1 },
-  savings: { fontFamily: "MontserratSemiBold", fontSize: 27, lineHeight: 36, letterSpacing: -0.8, color: "#1f1220", fontVariant: ["tabular-nums"] },
-  periodNote: { fontFamily: "MontserratSemiBold", fontSize: 12, lineHeight: 20, color: "#6b5f6a" },
+  savings: { fontFamily: "MontserratSemiBold", fontSize: 27, lineHeight: 36, letterSpacing: -0.8, color: colors.text, fontVariant: ["tabular-nums"] },
+  periodNote: { fontFamily: "MontserratSemiBold", fontSize: 12, lineHeight: 20, color: colors.muted },
   explanationToggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, padding: 16, borderRadius: 18 },
 });

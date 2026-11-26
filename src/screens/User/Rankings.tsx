@@ -1,3 +1,5 @@
+import type { AppColors } from "../../helpers/colors";
+import { transactionLabel } from "../../helpers/transactionLabel";
 import { useLanguage } from "../../i18n/language";
 import { useTranslation } from "../../i18n/messages";
 import React, { useEffect, useMemo, useState } from "react";
@@ -7,7 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFinance } from "../../contexts/FinanceContext";
 import { useProfile } from "../../contexts/ProfileContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { useNavigation } from "@react-navigation/native";
 import { buildFamilyMonthStats, entriesInMonth, spendByCategory } from "../../helpers/familyStats";
 import { personalSpendComment } from "../../helpers/spendComment";
@@ -19,11 +21,12 @@ import { recurringDate } from "../../helpers/spendingPlan";
 import { Transaction } from "../../db/interfaces";
 
 const RankingsScreen: React.FC = () => {
-  const { locale } = useLanguage();
+  const styles = useThemeStyles(createStyles);
+  const { language, locale } = useLanguage();
   const t = useTranslation();
   const { formatMoney } = useMoney();
   const navigation = useNavigation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill, colors } = useAccent();
   const { members, profile } = useProfile();
   const { entries } = useFinance();
   const isFamily = profile?.accountType === "family";
@@ -33,13 +36,22 @@ const RankingsScreen: React.FC = () => {
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const monthEntries = useMemo(() => entriesInMonth(entries, month), [entries, month]);
   const stats = useMemo(() => {
-    if (isFamily) return buildFamilyMonthStats(entries, members, month, formatMoney);
+    if (isFamily) return buildFamilyMonthStats(entries, members, month, formatMoney, t);
     const { categories, totalExpenses, totalIncome } = spendByCategory(monthEntries);
     return { awards: [], categories, totalExpenses, totalIncome };
-  }, [entries, formatMoney, isFamily, members, month, monthEntries]);
+  }, [entries, formatMoney, isFamily, members, month, monthEntries, t]);
   const comment = useMemo(
-    () => (isFamily ? null : personalSpendComment(stats.categories, stats.totalExpenses, month, formatMoney)),
-    [formatMoney, isFamily, month, stats.categories, stats.totalExpenses]
+    () => {
+      if (isFamily) return null;
+      if (language === "pl") return personalSpendComment(stats.categories, stats.totalExpenses, month, formatMoney);
+      const top = stats.categories[0];
+      if (stats.totalExpenses <= 0 || !top) return t("Brak wydatków w tym miesiącu.");
+      return t("Najwięcej wydano na kategorię „{category}”: {amount} ({rate}% wydatków).", {
+        category: t(top.label || "Bez kategorii"), amount: formatMoney(top.amount),
+        rate: Math.round(top.amount / stats.totalExpenses * 100),
+      });
+    },
+    [formatMoney, isFamily, language, month, stats.categories, stats.totalExpenses, t]
   );
   const canGoNext = month < currentMonth;
   const categories = stats.categories;
@@ -63,7 +75,7 @@ const RankingsScreen: React.FC = () => {
     navigation.setOptions({
       headerTitle: isFamily ? t("Ranking rodziny") : t("Podsumowanie miesiąca"),
     });
-  }, [isFamily, navigation]);
+  }, [isFamily, navigation, t]);
 
   const renderCategories = () => {
     const max = categories[0]?.amount ?? 0;
@@ -84,11 +96,11 @@ const RankingsScreen: React.FC = () => {
             </View>
             <View style={styles.catBody}>
               <View style={styles.catTop}>
-                <Text style={styles.catName}>{item.label || "Bez kategorii"}</Text>
+                <Text style={styles.catName}>{t(item.label || "Bez kategorii")}</Text>
                 <Text style={styles.catAmount}>{formatMoney(item.amount)}</Text>
               </View>
               <View style={[styles.barTrack, { backgroundColor: surfaces.surface }]}>
-                <View style={[styles.barFill, { backgroundColor: accent, width: `${Math.max(6, (item.amount / max) * 100)}%` }]} />
+                <View style={[styles.barFill, { backgroundColor: accentFill, width: `${Math.max(6, (item.amount / max) * 100)}%` }]} />
               </View>
             </View>
             <MaterialCommunityIcons name="chevron-right" size={20} color={accent} />
@@ -111,14 +123,14 @@ const RankingsScreen: React.FC = () => {
             hitSlop={8}
             style={[styles.monthBtn, !canGoNext && styles.monthBtnOff]}
           >
-            <MaterialCommunityIcons name="chevron-right" size={28} color={canGoNext ? accent : "#cbb7c4"} />
+            <MaterialCommunityIcons name="chevron-right" size={28} color={canGoNext ? accent : colors.iconMuted} />
           </Pressable>
         </View>
 
         <Text style={styles.kicker}>{t("Kategorie w tym miesiącu")}</Text>
         <Text style={styles.totals}>
           {t("Wydatki")}{" "}{formatMoney(stats.totalExpenses)}
-          {stats.totalIncome > 0 ? ` · wpływy ${formatMoney(stats.totalIncome)}` : ""}
+          {stats.totalIncome > 0 ? ` · ${t("Wpływy")}: ${formatMoney(stats.totalIncome)}` : ""}
         </Text>
         {categories.length ? renderCategories() : (
           <Text style={styles.empty}>{t("Brak wydatków w tym miesiącu.")}</Text>
@@ -132,7 +144,7 @@ const RankingsScreen: React.FC = () => {
         {isFamily ? (
           <>
         <Text style={[styles.kicker, styles.awardsKicker]}>{t("Podium rodziny")}</Text>
-        <Text style={styles.deck}>Medale za charakter. I za paragon.</Text>
+        <Text style={styles.deck}>{t("Medale za charakter. I za paragon.")}</Text>
         {stats.awards.map((award) => (
           <View key={award.id} style={[styles.card, { backgroundColor: surfaces.surface }]}>
             <Text style={styles.emoji}>{award.emoji}</Text>
@@ -157,7 +169,7 @@ const RankingsScreen: React.FC = () => {
             <View accessibilityViewIsModal style={styles.detailDialog}>
               <View style={styles.detailHeader}>
                 <View style={styles.catBody}>
-                  <Text style={styles.cardTitle}>{selected || "Bez kategorii"}</Text>
+                  <Text style={styles.cardTitle}>{t(selected || "Bez kategorii")}</Text>
                   <Text style={styles.catAmount}>{formatMonthLabel(month, locale)}</Text>
                 </View>
                 <IconButton icon="close" style={styles.detailClose} accessibilityLabel={t("Zamknij")} onPress={() => setSelected(null)} />
@@ -185,11 +197,11 @@ const RankingsScreen: React.FC = () => {
                       {expanded ? item.operations.map((entry) => (
                         <View key={entry.id} style={[styles.detailRow, { borderTopColor: surfaces.border }]}>
                           <View style={styles.catBody}>
-                            <Text style={styles.catName}>{entry.name || entry.category || "Bez nazwy"}</Text>
+                            <Text style={styles.catName}>{transactionLabel(entry, t) || t("Bez nazwy")}</Text>
                             <Text style={styles.catAmount}>
                               {t("Wydatek")}{" "}
-                              {entry.regular ? " · Co miesiąc" : ""}
-                              {isFamily ? ` · ${ownerLabel(entry.memberId, members)}` : ""}
+                              {entry.regular ? ` · ${t("Co miesiąc")}` : ""}
+                              {isFamily ? ` · ${ownerLabel(entry.memberId, members, t("Wspólny"))}` : ""}
                             </Text>
                           </View>
                             <Text style={styles.catName}>−{formatMoney(entry.amount)}</Text>
@@ -207,10 +219,10 @@ const RankingsScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 20,
@@ -234,19 +246,19 @@ const styles = StyleSheet.create({
   monthLabel: {
     fontFamily: "MontserratSemiBold",
     fontSize: 18,
-    color: "#1f1220",
+    color: colors.text,
   },
   kicker: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     letterSpacing: 0.4,
     marginBottom: 4,
   },
   totals: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
     marginBottom: 14,
   },
   commentCard: {
@@ -258,13 +270,13 @@ const styles = StyleSheet.create({
   comment: {
     fontFamily: "PoppinsRegular",
     fontSize: 15,
-    color: "#1f1220",
+    color: colors.text,
     lineHeight: 22,
   },
   empty: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#6b5f6a",
+    color: colors.muted,
     lineHeight: 20,
     marginBottom: 8,
   },
@@ -296,12 +308,12 @@ const styles = StyleSheet.create({
   catName: {
     fontFamily: "MontserratSemiBold",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
   },
   catAmount: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#5c5160",
+    color: colors.secondary,
   },
   barTrack: {
     height: 8,
@@ -312,8 +324,8 @@ const styles = StyleSheet.create({
     height: 8,
     borderRadius: 8,
   },
-  detailOverlay: { flex: 1, justifyContent: "center", alignItems: "center", padding: 14, backgroundColor: "rgba(26,12,31,0.58)" },
-  detailDialog: { width: "100%", maxWidth: 500, maxHeight: "90%", borderRadius: 26, backgroundColor: "#fff", paddingHorizontal: 18, paddingVertical: 10 },
+  detailOverlay: { flex: 1, justifyContent: "center", alignItems: "center", padding: 14, backgroundColor: colors.overlay },
+  detailDialog: { width: "100%", maxWidth: 500, maxHeight: "90%", borderRadius: 26, backgroundColor: colors.panel, paddingHorizontal: 18, paddingVertical: 10 },
   detailHeader: { flexDirection: "row", alignItems: "flex-start", paddingBottom: 8 },
   detailClose: { margin: 0, marginRight: -8 },
   detailList: { flexGrow: 0, flexShrink: 1 },
@@ -326,7 +338,7 @@ const styles = StyleSheet.create({
   deck: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginBottom: 14,
   },
   card: {
@@ -341,12 +353,12 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 18,
-    color: "#1f1220",
+    color: colors.text,
   },
   cardPunch: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 4,
     marginBottom: 8,
   },
@@ -358,7 +370,7 @@ const styles = StyleSheet.create({
   rankLine: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#5c5160",
+    color: colors.secondary,
     marginTop: 2,
   },
 });

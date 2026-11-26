@@ -1,3 +1,4 @@
+import type { AppColors } from "../helpers/colors";
 import { useLanguage } from "../i18n/language";
 import { useTranslation } from "../i18n/messages";
 import GoalCategoryPicker, { goalCategoryIcon } from "./GoalCategoryPicker";
@@ -8,7 +9,7 @@ import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 import { Goal } from "../db/interfaces";
 import { parsePickedDate, toIsoDate } from "../helpers/dates";
 import { parseAmount } from "../helpers/money";
@@ -41,10 +42,11 @@ export default function GoalsEditor({
   onRemove,
   onOpen,
 }: GoalsEditorProps) {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { formatMoney } = useMoney();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors, isDark, accentFill } = useAccent();
   const [formOpen, setFormOpen] = useState(false);
   const [priority, setPriority] = useState(2);
   const [category, setCategory] = useState("Inne");
@@ -110,7 +112,7 @@ export default function GoalsEditor({
             value={title}
             onChangeText={setTitle}
             style={styles.input}
-            outlineColor="#d7c8d3"
+            outlineColor={colors.outline}
             activeOutlineColor={accent}
           />
           <TextInput
@@ -121,7 +123,7 @@ export default function GoalsEditor({
             onChangeText={setTarget}
             keyboardType="decimal-pad"
             style={styles.input}
-            outlineColor="#d7c8d3"
+            outlineColor={colors.outline}
             activeOutlineColor={accent}
           />
           <TextInput
@@ -132,7 +134,7 @@ export default function GoalsEditor({
             onChangeText={setSaved}
             keyboardType="decimal-pad"
             style={styles.input}
-            outlineColor="#d7c8d3"
+            outlineColor={colors.outline}
             activeOutlineColor={accent}
           />
           <Text style={styles.hint}>{t("Niewykorzystany limit trafia do celów według priorytetu i kolejności dodania.")}</Text>
@@ -146,11 +148,11 @@ export default function GoalsEditor({
                 onPress={() => setDeadline(null)}
                 hitSlop={8}
               >
-                <MaterialCommunityIcons name="close" size={18} color="#9a8a96" />
+                <MaterialCommunityIcons name="close" size={18} color={colors.iconMuted} />
               </Pressable>
             ) : null}
           </Pressable>
-          <DateTimePickerModal
+          <DateTimePickerModal themeVariant={isDark ? "dark" : "light"}
             isVisible={dateOpen}
             mode="date"
             date={deadline ? parsePickedDate(deadline) : new Date()}
@@ -165,7 +167,7 @@ export default function GoalsEditor({
           />
           <Button
             mode="contained"
-            buttonColor={accent}
+            buttonColor={accentFill}
             textColor="#fff"
             disabled={!canSave}
             onPress={submit}
@@ -208,7 +210,7 @@ export default function GoalsEditor({
                             accessibilityRole="button"
                             accessibilityLabel={t("Usuń cel: {name}", { name: item.title })}
                           >
-                            <MaterialCommunityIcons name="close-circle" size={22} color="#9a8a96" />
+                            <MaterialCommunityIcons name="close-circle" size={22} color={colors.iconMuted} />
                           </Pressable>
                         </>
                       )}
@@ -225,7 +227,7 @@ export default function GoalsEditor({
                     <View
                       style={[
                         styles.fill,
-                        { width: `${Math.round(ratio * 100)}%`, backgroundColor: done ? "#2f9e6e" : accent },
+                        { width: `${Math.round(ratio * 100)}%`, backgroundColor: done ? colors.positive : accentFill },
                       ]}
                     />
                   </View>
@@ -240,7 +242,7 @@ export default function GoalsEditor({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   goalTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   rowActions: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 4 },
   iconButton: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
@@ -257,12 +259,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 18,
-    color: "#1f1220",
+    color: colors.text,
     flex: 1,
     marginRight: 12,
   },
   input: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.input,
     marginBottom: 12,
   },
   deadlineRow: {
@@ -275,7 +277,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
   },
   addButton: {
     borderRadius: 12,
@@ -283,12 +285,12 @@ const styles = StyleSheet.create({
   },
   empty: {
     fontFamily: "PoppinsRegular",
-    color: "#6b5f6a",
+    color: colors.muted,
     fontSize: 14,
   },
   hint: {
     fontFamily: "PoppinsRegular",
-    color: "#6b5f6a",
+    color: colors.muted,
     fontSize: 12,
     marginTop: -6,
     marginBottom: 12,
@@ -302,10 +304,10 @@ const styles = StyleSheet.create({
     alignItems: "stretch",
     gap: 12,
     borderWidth: 1,
-    borderColor: "#eadfe6",
+    borderColor: colors.divider,
     borderRadius: 14,
     padding: 12,
-    backgroundColor: "#fdf8fb",
+    backgroundColor: colors.neutralSurface,
   },
   rowCopy: {
     width: "100%",
@@ -313,18 +315,18 @@ const styles = StyleSheet.create({
   personName: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   personMeta: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
   track: {
     height: 8,
     borderRadius: 99,
-    backgroundColor: "#eadfe6",
+    backgroundColor: colors.divider,
     marginTop: 8,
     overflow: "hidden",
   },

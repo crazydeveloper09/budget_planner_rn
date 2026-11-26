@@ -1,3 +1,5 @@
+import type { Language } from "../i18n/language";
+import { translate } from "../i18n/messages";
 import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
@@ -44,14 +46,14 @@ export async function configureChatNotificationHandler() {
   }
 }
 
-export async function registerChatPushToken() {
+export async function registerChatPushToken(language: Language, signal: AbortSignal) {
   if (!pushAvailable()) return;
   try {
     const Notifications = await import("expo-notifications");
     if (Platform.OS === "android") {
       await withTimeout(
         Notifications.setNotificationChannelAsync("chat", {
-          name: "Czat",
+          name: translate(language, "Czat"),
           importance: Notifications.AndroidImportance.HIGH,
           vibrationPattern: [0, 250, 250, 250],
           lightColor: "#702963",
@@ -67,8 +69,9 @@ export async function registerChatPushToken() {
     const token = (
       await withTimeout(Notifications.getExpoPushTokenAsync({ projectId }), 6000)
     ).data;
+    if (signal.aborted) return;
     await SecureStore.setItemAsync(PUSH_TOKEN_KEY, token);
-    await api.put("/me/push-token", { token });
+    await api.put("/me/push-token", { token }, { signal });
   } catch (error) {
     if (String(error).includes("NotificationsChannelsProvider")) {
       nativePushUnavailable = true;
@@ -80,19 +83,19 @@ export async function registerChatPushToken() {
   }
 }
 
-export async function unregisterChatPushToken() {
+export async function unregisterChatPushToken(authorization: string) {
   const token = await SecureStore.getItemAsync(PUSH_TOKEN_KEY);
   if (token) {
+    await SecureStore.deleteItemAsync(PUSH_TOKEN_KEY);
     try {
-      await api.delete("/me/push-token", { params: { token } });
+      await api.delete("/me/push-token", { params: { token }, headers: { Authorization: authorization } });
     } catch {
       // logout still continues
     }
-    await SecureStore.deleteItemAsync(PUSH_TOKEN_KEY);
   }
 }
 
-export async function listenForChatNotificationResponse() {
+export async function listenForChatNotificationResponse(householdId?: string) {
   if (!pushAvailable()) return () => undefined;
   try {
     const Notifications = await import("expo-notifications");
@@ -101,8 +104,9 @@ export async function listenForChatNotificationResponse() {
         type?: string;
         topicId?: string;
         title?: string;
+        householdId?: string;
       };
-      if (data?.type !== "chat" || !data.topicId) return;
+      if (data?.type !== "chat" || !data.topicId || (data.householdId && data.householdId !== householdId)) return;
       openChatTopic(data.topicId, data.title || "Czat");
     });
     return () => {

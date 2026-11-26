@@ -7,8 +7,8 @@ import { Loan, LoanPayment } from "./loanTypes";
 import { insertLoanExpense, listTransactions, removeTransactionRow } from "./transactions";
 
 export type LoanAction =
-  | { type: "pay" | "skip"; number: number; date: string }
-  | { type: "overpay"; amount: number; date: string; key: string }
+  | { type: "pay" | "skip"; number: number; date: string; payerMemberId?: number | null }
+  | { type: "overpay"; amount: number; date: string; key: string; payerMemberId?: number | null }
   | { type: "undo"; key: string }
   | { type: "unskip"; number: number }
   | { type: "rate"; number: number; rate: number }
@@ -25,11 +25,12 @@ export async function listLoans(userId: number, connection?: Database): Promise<
   return rows.map(({ data }) => JSON.parse(data) as Loan);
 }
 
-export async function readLoanLedger(userId: number) {
-  return withDatabaseTransaction(async (db) => ({
+export async function readLoanLedger(userId: number, connection?: Database) {
+  const read = async (db: Database) => ({
     entries: await listTransactions(userId, db),
     loans: await listLoans(userId, db),
-  }));
+  });
+  return connection ? read(connection) : withDatabaseTransaction(read);
 }
 
 async function writeLoan(db: Database, userId: number, loan: Loan) {
@@ -122,6 +123,7 @@ export async function applyLoanAction(userId: number, id: string, action: LoanAc
         date: payment.date, type: "expense",
         name: payment.installment === null ? `${loan.name} · Nadpłata` : `${loan.name} · Rata ${payment.installment}`,
         category: "Kredyty i pożyczki", amount: payment.amount, regular: false, memberId: null,
+        payerMemberId: "payerMemberId" in action ? action.payerMemberId : null,
       }, payment.key);
       loan.payments.push(payment);
     }

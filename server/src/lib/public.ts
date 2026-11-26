@@ -1,14 +1,14 @@
 import { Household } from "../models/Household.js";
 import { User } from "../models/User.js";
 
-export function publicUser(user: InstanceType<typeof User>) {
+export function publicUser(user: InstanceType<typeof User>, householdId = user.householdId ? String(user.householdId) : null) {
   return {
     id: String(user._id),
     username: user.username,
     displayName: user.familyMemberName || user.displayName,
     role: user.role,
     totpEnabled: user.totpEnabled,
-    householdId: user.householdId ? String(user.householdId) : null,
+    householdId,
     familyMemberName: user.familyMemberName,
   };
 }
@@ -33,7 +33,7 @@ export function publicPeople(
 }
 
 export function publicE2e(household: InstanceType<typeof Household>, user: InstanceType<typeof User>) {
-  if (!isEncrypted(household)) return null;
+  if (!isEncrypted(household) && !household.e2e?.wraps?.length) return null;
   const wraps = (household.e2e?.wraps ?? [])
     .filter((wrap) => {
       if (wrap.kind === "user" && wrap.userId && String(wrap.userId) === String(user._id)) {

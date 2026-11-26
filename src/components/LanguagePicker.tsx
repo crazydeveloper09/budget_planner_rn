@@ -14,19 +14,22 @@ const flags: Record<Language, string> = {
   sq: "🇦🇱",
 };
 
-const options = languages.map(([value, label]) => ({ value, label, flag: flags[value] }));
+const languageOptions = languages.map(([value, label]) => ({ value, label, flag: flags[value] }));
 
 export default function LanguagePicker() {
-  const { language, setLanguage } = useLanguage();
+  const { language, languagePreference, setLanguage } = useLanguage();
   const t = useTranslation();
+  const detectedLabel = languagePreference === "system"
+    ? languageOptions.find(option => option.value === language)?.label
+    : undefined;
 
   return (
     <View style={{ marginVertical: 14 }}>
       <FlagPicker
         title={t("Język aplikacji")}
         icon="translate"
-        value={language}
-        options={options}
+        value={languagePreference}
+        options={[{ value: "system", label: t("Automatycznie"), flag: "🌐", detail: detectedLabel }, ...languageOptions]}
         onChange={setLanguage}
       />
     </View>

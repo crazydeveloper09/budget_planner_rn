@@ -1,3 +1,4 @@
+import type { AppColors } from "../../helpers/colors";
 import { useLanguage } from "../../i18n/language";
 import { useTranslation } from "../../i18n/messages";
 import React, { useState } from "react";
@@ -21,25 +22,27 @@ import { apiErrorMessage, useAuth } from "../../contexts/AuthContext";
 import { useFinance } from "../../contexts/FinanceContext";
 import { useProfile } from "../../contexts/ProfileContext";
 import { getAccountTypeConfig } from "../../helpers/accountTypes";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { allocateGoalSavings } from "../../helpers/goalAllocation";
 import { dailyLimitAmount } from "../../helpers/dailyLeftover";
 import { parseAmount } from "../../helpers/money";
 import { useMoney } from "../../helpers/useMoney";
-import { currentWallet } from "../../helpers/wallet";
+import { currentMemberWallet, currentWallet } from "../../helpers/wallet";
 
 const UserIndexScreen: React.FC = () => {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { formatMoney } = useMoney();
   const navigation = useNavigation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors, accentFill } = useAccent();
   const {
     profile,
     members,
     goals,
     addMember,
     setMemberDailySaldo,
+    setMemberWalletBalance,
     removeMember,
     canAdmin,
     setWalletBalance,
@@ -55,11 +58,12 @@ const UserIndexScreen: React.FC = () => {
   const [nameDraft, setNameDraft] = useState("");
   const [nameEditing, setNameEditing] = useState(false);
   const wallet = currentWallet(profile, entries);
-  const showWalletForm = canAdmin && (wallet == null || walletEditing);
   const { user, household, familyPeople, pushBudget, invitePerson } = useAuth();
   const account = profile ? getAccountTypeConfig(profile.accountType) : null;
   const canManagePeople = profile?.accountType === "family" || profile?.accountType === "business";
   const isFamily = profile?.accountType === "family";
+  const showWalletForm = !isFamily && canAdmin && (wallet == null || walletEditing);
+  const parsedWalletDraft = parseAmount(walletDraft);
   const goalAllocations = allocateGoalSavings(goals, entries, dailyLimitAmount(profile, members));
   const loggedAs =
     user?.role === "member" ? user.familyMemberName || user.displayName : null;
@@ -69,33 +73,34 @@ const UserIndexScreen: React.FC = () => {
   const invite = async (name: string) => {
     if (!household) {
       Alert.alert(
-        "Konto w chmurze",
+        t("Konto w chmurze"),
         isFamily
-          ? `Najpierw zaloguj konto główne w ustawieniach, potem zaproś członka rodziny.`
-          : "Najpierw zaloguj konto główne w ustawieniach, potem zaproś pracownika."
+          ? t("Najpierw zaloguj konto główne w ustawieniach, potem zaproś członka rodziny.")
+          : t("Najpierw zaloguj konto główne w ustawieniach, potem zaproś pracownika.")
       );
       return;
     }
     try {
       await pushBudget();
       const result = await invitePerson(name);
-      const budgetName = profile?.name ?? (isFamily ? "rodziny" : "firmy");
-      const message =
-        `Cześć ${name}!\n\n` +
-        `Dołącz do budżetu „${budgetName}” w aplikacji Budget Planner.\n\n` +
-        `Przy rejestracji (Nowe konto) wpisz kod zaproszenia:\n${result.inviteCode}\n\n` +
-        `Ten kod też odszyfrowuje ${isFamily ? "rodzinny" : "firmowy"} budżet. Nie wysyłaj go publicznie.\n\n` +
-        `Potem włącz weryfikację dwustopniową i gotowe.`;
+      const budgetName = profile?.name ?? t(isFamily ? "Konto rodzinne" : "Konto firmowe");
+      const message = [
+        t("Cześć {name}!", { name }),
+        t("Dołącz do budżetu „{name}” w aplikacji Budget Planner.", { name: budgetName }),
+        `${t("Przy rejestracji (Nowe konto) wpisz kod zaproszenia:")}\n${result.inviteCode}`,
+        t("Ten kod służy też do odszyfrowania budżetu. Nie udostępniaj go publicznie."),
+        t("Następnie włącz weryfikację dwustopniową."),
+      ].join("\n\n");
       try {
         await Share.share({
-          title: `Zaproszenie do ${budgetName}`,
+          title: t("Zaproszenie do budżetu „{name}”", { name: budgetName }),
           message,
         });
       } catch {
         // zamknięcie arkusza udostępniania nie jest błędem zaproszenia
       }
     } catch (error) {
-      Alert.alert("Nie udało się zaprosić", apiErrorMessage(error, "Spróbuj ponownie."));
+      Alert.alert(t("Nie udało się zaprosić"), apiErrorMessage(error, t("Spróbuj ponownie."), t));
     }
   };
 
@@ -135,12 +140,12 @@ const UserIndexScreen: React.FC = () => {
             value={nameDraft}
             onChangeText={setNameDraft}
             style={styles.walletInput}
-            outlineColor="#d7c8d3"
+            outlineColor={colors.outline}
             activeOutlineColor={accent}
           />
           <Button
             mode="contained"
-            buttonColor={accent}
+            buttonColor={accentFill}
             textColor="#fff"
             disabled={!nameDraft.trim()}
             onPress={() => {
@@ -159,11 +164,11 @@ const UserIndexScreen: React.FC = () => {
           <Text style={styles.walletLabel}>{t("Stan portfela")}</Text>
           <View style={styles.walletActions}>
           <Pressable accessibilityRole="button" accessibilityLabel={t("Historia portfela")} style={styles.walletIconButton} onPress={() => navigation.navigate("WalletHistory" as never)}><MaterialCommunityIcons name="history" size={22} color={accent} /></Pressable>
-          {canAdmin && wallet != null ? (
+          {!isFamily && canAdmin && wallet != null ? (
             <Pressable
               onPress={() => setWalletEditing((open) => !open)}
               accessibilityRole="button"
-              accessibilityLabel={walletEditing ? t("Zamknij edycję stanu konta") : "Edytuj stan konta"}
+              accessibilityLabel={walletEditing ? t("Zamknij edycję stanu konta") : t("Edytuj stan konta")}
               style={styles.walletIconButton}
             >
               <MaterialCommunityIcons
@@ -176,19 +181,20 @@ const UserIndexScreen: React.FC = () => {
           </View>
         </View>
         <Text style={[styles.walletValue, { color: accent }]}>
-          {wallet == null ? "Jeszcze nie ustawiony" : formatMoney(wallet)}
+          {wallet == null ? t("Jeszcze nie ustawiony") : formatMoney(wallet)}
         </Text>
-        {profile?.walletSetOn ? (
+        {isFamily ? <Text style={styles.walletHint}>{t("Suma sald osobistych domowników.")}</Text> : null}
+        {!isFamily && profile?.walletSetOn ? (
           <Text style={styles.walletHint}>
-            Ostatnia korekta:{" "}
+            {t("Ostatnia korekta:")}{" "}
             {(() => {
               const [year, month, day] = profile.walletSetOn.split("-").map(Number);
               return new Date(year, month - 1, day).toLocaleDateString(locale);
             })()}
           </Text>
-        ) : (
+        ) : !isFamily ? (
           <Text style={styles.walletHint}>{t("Podaj, ile masz teraz na koncie. Kolejne wydatki i wpływy same to ruszają.")}</Text>
-        )}
+        ) : null}
         {showWalletForm ? (
           <>
             <TextInput
@@ -199,17 +205,17 @@ const UserIndexScreen: React.FC = () => {
               onChangeText={setWalletDraft}
               keyboardType="decimal-pad"
               style={styles.walletInput}
-              outlineColor="#d7c8d3"
+              outlineColor={colors.outline}
               activeOutlineColor={accent}
             />
             <Button
               mode="contained"
-              buttonColor={accent}
+              buttonColor={accentFill}
               textColor="#fff"
               loading={walletSaving}
-              disabled={walletSaving || parseAmount(walletDraft) === null}
+              disabled={walletSaving || parsedWalletDraft === null}
               onPress={async () => {
-                const parsed = parseAmount(walletDraft);
+                const parsed = parsedWalletDraft;
                 if (parsed === null || walletSaving) return;
                 setWalletSaving(true);
                 try {
@@ -218,7 +224,7 @@ const UserIndexScreen: React.FC = () => {
                   setWalletEditing(false);
                 } catch (error) {
                   console.error("Wallet correction failed", error);
-                  Alert.alert("Nie zapisano salda", "Spróbuj ponownie.");
+                  Alert.alert(t("Nie zapisano salda"), t("Spróbuj ponownie."));
                 } finally { setWalletSaving(false); }
               }}
               style={styles.walletSave}
@@ -235,12 +241,12 @@ const UserIndexScreen: React.FC = () => {
         style={[styles.rankCta, { backgroundColor: surfaces.surface }]}
         accessibilityRole="button"
       >
-        <View style={[styles.rankIcon, { backgroundColor: accent }]}>
+        <View style={[styles.rankIcon, { backgroundColor: accentFill }]}>
           <MaterialCommunityIcons name="store-outline" size={28} color="#fff" />
         </View>
         <View style={styles.rankCopy}>
           <Text style={styles.rankTitle}>{t("Moje sklepy")}</Text>
-          <Text style={styles.rankDeck}>Dodaj sklepy do podpowiedzi przy wpisywaniu wydatków</Text>
+          <Text style={styles.rankDeck}>{t("Dodaj sklepy do podpowiedzi przy wpisywaniu wydatków")}</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
       </Pressable>
@@ -250,7 +256,7 @@ const UserIndexScreen: React.FC = () => {
         style={[styles.rankCta, { backgroundColor: surfaces.surface }]}
         accessibilityRole="button"
       >
-        <View style={[styles.rankIcon, { backgroundColor: accent }]}>
+        <View style={[styles.rankIcon, { backgroundColor: accentFill }]}>
           <MaterialCommunityIcons name="bank-outline" size={28} color="#fff" />
         </View>
         <View style={styles.rankCopy}>
@@ -265,7 +271,7 @@ const UserIndexScreen: React.FC = () => {
         style={[styles.rankCta, { backgroundColor: surfaces.surface }]}
         accessibilityRole="button"
       >
-        <View style={[styles.rankIcon, { backgroundColor: accent }]}>
+        <View style={[styles.rankIcon, { backgroundColor: accentFill }]}>
           <MaterialCommunityIcons name="piggy-bank-outline" size={28} color="#fff" />
         </View>
         <View style={styles.rankCopy}>
@@ -280,12 +286,12 @@ const UserIndexScreen: React.FC = () => {
           onPress={() => navigation.navigate("FamilyRankings" as never)}
           style={[styles.rankCta, { backgroundColor: surfaces.surface }]}
         >
-          <View style={[styles.rankIcon, { backgroundColor: accent }]}>
+          <View style={[styles.rankIcon, { backgroundColor: accentFill }]}>
             <MaterialCommunityIcons name="trophy-outline" size={22} color="#fff" />
           </View>
           <View style={styles.rankCopy}>
             <Text style={styles.rankTitle}>{t("Ranking rodziny")}</Text>
-            <Text style={styles.rankDeck}>Medale, inflacja osobista i kto zjadł budżet.</Text>
+            <Text style={styles.rankDeck}>{t("Medale, inflacja osobista i kto zjadł budżet.")}</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
         </Pressable>
@@ -294,12 +300,12 @@ const UserIndexScreen: React.FC = () => {
           onPress={() => navigation.navigate("FamilyRankings" as never)}
           style={[styles.rankCta, { backgroundColor: surfaces.surface }]}
         >
-          <View style={[styles.rankIcon, { backgroundColor: accent }]}>
+          <View style={[styles.rankIcon, { backgroundColor: accentFill }]}>
             <MaterialCommunityIcons name="chart-bar" size={22} color="#fff" />
           </View>
           <View style={styles.rankCopy}>
             <Text style={styles.rankTitle}>{t("Podsumowanie miesiąca")}</Text>
-            <Text style={styles.rankDeck}>Na co poszło najwięcej — i krótki werdykt.</Text>
+            <Text style={styles.rankDeck}>{t("Na co poszło najwięcej — i krótki werdykt.")}</Text>
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
         </Pressable>
@@ -324,6 +330,8 @@ const UserIndexScreen: React.FC = () => {
         <PeopleEditor
           accountType={isFamily ? "family" : "business"}
           people={members}
+          walletBalances={isFamily ? members.map(member => currentMemberWallet(member, entries)) : undefined}
+          onUpdateWalletBalance={setMemberWalletBalance}
           collapseForm
           readOnly={!canAdmin}
           canInvite={canAdmin && canManagePeople}
@@ -356,7 +364,7 @@ const UserIndexScreen: React.FC = () => {
         members={members}
         showOwnerPicker={isFamily}
         readOnly={!canAdmin}
-        onAdd={({ name, category, amount, memberId, date }) => {
+        onAdd={({ name, category, amount, memberId, payerMemberId, date }) => {
           void addEntry({
             date,
             type: "expense",
@@ -365,6 +373,7 @@ const UserIndexScreen: React.FC = () => {
             amount,
             regular: true,
             memberId,
+            payerMemberId,
           });
         }}
         onUpdate={(id, input) => {
@@ -407,13 +416,13 @@ const UserIndexScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   walletActions: { flexDirection: "row", alignItems: "center", gap: 4 },
   walletIconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  flex: { flex: 1, backgroundColor: "#fff" },
+  flex: { flex: 1, backgroundColor: colors.background },
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 20,
@@ -428,7 +437,7 @@ const styles = StyleSheet.create({
   name: {
     fontFamily: "MontserratSemiBold",
     fontSize: 24,
-    color: "#1f1220",
+    color: colors.text,
     flex: 1,
   },
   nameForm: {
@@ -437,14 +446,14 @@ const styles = StyleSheet.create({
   meta: {
     fontFamily: "PoppinsRegular",
     fontSize: 15,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 6,
     marginBottom: 8,
   },
   loggedAs: {
     fontFamily: "MontserratSemiBold",
     fontSize: 15,
-    color: "#1f1220",
+    color: colors.text,
     marginBottom: 12,
   },
   walletCard: {
@@ -461,7 +470,7 @@ const styles = StyleSheet.create({
   walletLabel: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
   },
   walletValue: {
     fontFamily: "MontserratSemiBold",
@@ -471,12 +480,12 @@ const styles = StyleSheet.create({
   walletHint: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 6,
     lineHeight: 18,
   },
   walletInput: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
     marginTop: 12,
   },
   walletSave: {
@@ -505,12 +514,12 @@ const styles = StyleSheet.create({
   rankTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   rankDeck: {
     fontFamily: "PoppinsRegular",
     fontSize: 12,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
 });

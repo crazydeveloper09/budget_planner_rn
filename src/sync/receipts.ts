@@ -1,6 +1,6 @@
 import { api } from "../api/client";
 import { decryptReceipt, encryptReceipt, ReceiptPlaintext } from "../crypto/e2e";
-import { requireDek } from "../crypto/keystore";
+import { loadDek } from "../crypto/keystore";
 import { Transaction } from "../db/interfaces";
 import {
   applyReceiptDetails,
@@ -24,39 +24,45 @@ type RemoteReceiptIndex = {
 
 const RECEIPT_TIMEOUT_MS = 60_000;
 
-async function listRemoteReceipts(): Promise<RemoteReceiptIndex[]> {
+async function listRemoteReceipts(signal: AbortSignal): Promise<RemoteReceiptIndex[]> {
   const { data } = await api.get<{ receipts: RemoteReceiptIndex[] }>("/households/receipts", {
     timeout: RECEIPT_TIMEOUT_MS,
+    signal,
   });
   return data.receipts ?? [];
 }
 
-async function uploadReceipt(payload: ReceiptPlaintext) {
-  const dek = await requireDek();
+async function uploadReceipt(payload: ReceiptPlaintext, signal: AbortSignal) {
+  const dek = await loadDek();
+  if (!dek || signal.aborted) throw new Error("Receipt session unavailable");
   const envelope = encryptReceipt(dek, payload);
-  const { data } = await api.put<{ updatedAt?: string }>(`/households/receipts/${payload.id}`, envelope, { timeout: RECEIPT_TIMEOUT_MS });
+  const { data } = await api.put<{ updatedAt?: string }>(`/households/receipts/${payload.id}`, envelope, { timeout: RECEIPT_TIMEOUT_MS, signal });
   return data.updatedAt ?? null;
 }
 
-async function downloadReceipt(id: string): Promise<ReceiptPlaintext | null> {
-  const dek = await requireDek();
+async function downloadReceipt(id: string, signal: AbortSignal): Promise<ReceiptPlaintext | null> {
+  const dek = await loadDek();
+  if (!dek || signal.aborted) throw new Error("Receipt session unavailable");
   const { data } = await api.get<{ nonce: string; ciphertext: string }>(`/households/receipts/${id}`, {
     timeout: RECEIPT_TIMEOUT_MS,
+    signal,
   });
   if (!data?.nonce || !data?.ciphertext) return null;
   return decryptReceipt(dek, data);
 }
 
-export async function uploadLocalReceipts(userId: number) {
+export async function uploadLocalReceipts(userId: number, signal: AbortSignal) {
   const versions = await receiptSyncVersions(userId);
   const local = await listReceipts(userId);
-  const remote = await listRemoteReceipts();
+  const remote = await listRemoteReceipts(signal);
   const remoteById = new Map(remote.map((item) => [item.id, item]));
   const tombstones = await listReceiptTombstones();
 
   for (const id of tombstones) {
+    if (signal.aborted) return;
+    if (!remoteById.has(id)) continue;
     try {
-      await api.delete(`/households/receipts/${id}`, { timeout: RECEIPT_TIMEOUT_MS });
+      await api.delete(`/households/receipts/${id}`, { timeout: RECEIPT_TIMEOUT_MS, signal });
       await clearReceiptTombstone(id);
     } catch {
       // retry next sync
@@ -64,6 +70,7 @@ export async function uploadLocalReceipts(userId: number) {
   }
 
   for (const receipt of local) {
+    if (signal.aborted) return;
     if (tombstones.includes(receipt.id)) continue;
     const existing = remoteById.get(receipt.id);
     const version = versions.get(receipt.id) ?? null;
@@ -80,37 +87,38 @@ export async function uploadLocalReceipts(userId: number) {
       ownerName: receipt.ownerName,
       createdAt: receipt.createdAt,
       image,
-    });
+    }, signal);
     await markReceiptSynced(receipt.id, version, updatedAt);
   }
 }
 
-export async function downloadRemoteReceipts(userId: number, entries: Transaction[]) {
+export async function downloadRemoteReceipts(userId: number, entries: Transaction[], signal: AbortSignal) {
   const pending = await receiptSyncVersions(userId);
   if (Array.from(pending.values()).some((version) => version?.startsWith("pending:"))) {
     try {
-      await uploadLocalReceipts(userId);
+      await uploadLocalReceipts(userId, signal);
     } catch {
       // Preserve pending edits and still pull other receipts.
     }
   }
-  const remote = await listRemoteReceipts();
+  const remote = await listRemoteReceipts(signal);
   const tombstones = new Set(await listReceiptTombstones());
   const versions = await receiptSyncVersions(userId);
 
   for (const item of remote) {
+    if (signal.aborted) return;
+    const local = await getReceipt(item.id);
+    if (local && local.userId !== userId) continue;
     if (item.deleted) {
-      const local = await getReceipt(item.id);
       if (local) await removeReceipt(item.id, { tombstone: false });
       continue;
     }
     if (tombstones.has(item.id)) continue;
-    const local = await getReceipt(item.id);
     const version = versions.get(item.id) ?? null;
     if (local && version && (version.startsWith("pending:") || version >= item.updatedAt)) continue;
     try {
-      const payload = await downloadReceipt(item.id);
-      if (!payload?.image) continue;
+      const payload = await downloadReceipt(item.id, signal);
+      if (!payload?.image || signal.aborted) continue;
       if (local) {
         await applyReceiptDetails(item.id, version, item.updatedAt, payload);
         continue;
@@ -135,7 +143,7 @@ export async function downloadRemoteReceipts(userId: number, entries: Transactio
     }
   }
 
-  await rematchReceipts(userId, entries);
+  if (!signal.aborted) await rematchReceipts(userId, entries);
 }
 
 export async function migrateEmbeddedReceipts(

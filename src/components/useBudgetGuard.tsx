@@ -1,3 +1,4 @@
+import type { AppColors } from "../helpers/colors";
 import { useTranslation } from "../i18n/messages";
 import { useLanguage } from "../i18n/language";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -9,7 +10,7 @@ import { ActivityIndicator, Button, IconButton, Text } from "react-native-paper"
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useProfile } from "../contexts/ProfileContext";
 import { useFinance } from "../contexts/FinanceContext";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 import { expenseOutlook } from "../helpers/goalPlan";
 import { useMoney } from "../helpers/useMoney";
 import { parsePickedDate, toIsoDate } from "../helpers/dates";
@@ -17,12 +18,13 @@ import { upcomingLoanExpenses } from "../helpers/loans";
 
 type Request = { remaining: number | null; amount: number; isExpense: boolean; title?: string; category?: string; date?: string; excludeEntryId?: number; onReschedule?: (date: string) => void };
 export function useBudgetGuard() {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { locale } = useLanguage();
   const { formatMoney } = useMoney();
   const { profile, members, addGoal } = useProfile();
   const { entries, loans } = useFinance();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors } = useAccent();
 
   const [request, setRequest] = useState<Request | null>(null);
   const [saving, setSaving] = useState(false);
@@ -65,15 +67,15 @@ export function useBudgetGuard() {
     } catch { Alert.alert(t("Nie dodano celu"), t("Spróbuj ponownie.")); }
     finally { setSaving(false); }
   };
-  const action = (icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"], title: string, subtitle: string, onPress: () => void, green = false, loading = false) => <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: saving, busy: loading }} disabled={saving} onPress={onPress} style={({ pressed }) => [styles.action, { backgroundColor: green ? "#e3f3e5" : surfaces.surfaceStrong, opacity: saving && !loading ? 0.5 : pressed ? 0.75 : 1 }]}>
-    <View style={[styles.actionIcon, { backgroundColor: green ? "#cfebd3" : surfaces.surface }]}>{loading ? <ActivityIndicator size={23} color="#247249" /> : <MaterialCommunityIcons name={icon} size={26} color={green ? "#247249" : accent} />}</View>
+  const action = (icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"], title: string, subtitle: string, onPress: () => void, green = false, loading = false) => <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: saving, busy: loading }} disabled={saving} onPress={onPress} style={({ pressed }) => [styles.action, { backgroundColor: green ? colors.positiveSurface : surfaces.surfaceStrong, opacity: saving && !loading ? 0.5 : pressed ? 0.75 : 1 }]}>
+    <View style={[styles.actionIcon, { backgroundColor: green ? colors.positiveSurface : surfaces.surface }]}>{loading ? <ActivityIndicator size={23} color={colors.positive} /> : <MaterialCommunityIcons name={icon} size={26} color={green ? colors.positive : accent} />}</View>
     <View style={styles.copy}><Text style={styles.actionTitle}>{title}</Text><Text style={styles.actionHint}>{subtitle}</Text></View>
-    <MaterialCommunityIcons name="chevron-right" size={23} color={green ? "#285e36" : accent} />
+    <MaterialCommunityIcons name="chevron-right" size={23} color={green ? colors.positive : accent} />
   </Pressable>;
   const modal = <Modal visible={request != null} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!saving) finish(false); }}>
     <SafeAreaView style={styles.overlay} edges={["top", "bottom", "left", "right"]}>
       <View accessibilityViewIsModal style={[styles.dialog, { backgroundColor: surfaces.surface }]}>
-        <IconButton icon="close" size={25} iconColor="#21112d" accessibilityLabel={t("Zamknij")} disabled={saving} onPress={() => finish(false)} style={styles.close} />
+        <IconButton icon="close" size={25} iconColor={colors.text} accessibilityLabel={t("Zamknij")} disabled={saving} onPress={() => finish(false)} style={styles.close} />
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} bounces={false}>
           <View style={[styles.illustration, { backgroundColor: surfaces.surfaceStrong }]}>
             <MaterialCommunityIcons name="cart-outline" size={53} color={accent} />
@@ -112,38 +114,38 @@ export function useBudgetGuard() {
   </Modal>;
   return { confirmIfOverBudget, budgetGuardModal: modal };
 }
-const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: "rgba(26,12,31,0.58)", paddingHorizontal: 14, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: colors.overlay, paddingHorizontal: 14, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
   dialog: { width: "100%", maxWidth: 500, maxHeight: "100%", borderRadius: 26, overflow: "hidden", shadowColor: "#1c1024", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.24, shadowRadius: 30, elevation: 16 },
   scroll: { flexGrow: 0, flexShrink: 1 },
   close: { position: "absolute", top: 4, right: 4, zIndex: 2 },
   content: { padding: 18, paddingTop: 28, paddingBottom: 12, gap: 14 },
   illustration: { width: 92, height: 78, borderRadius: 32, alignSelf: "center", alignItems: "center", justifyContent: "center", marginTop: 2 },
   alertBadge: { position: "absolute", right: -1, top: 0, width: 29, height: 29, borderRadius: 15, backgroundColor: "#df355f", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#fff" },
-  title: { fontFamily: "MontserratSemiBold", fontSize: 23, lineHeight: 30, textAlign: "center", color: "#21112d" },
-  intro: { fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 21, textAlign: "center", color: "#62586a", marginBottom: 3 },
+  title: { fontFamily: "MontserratSemiBold", fontSize: 23, lineHeight: 30, textAlign: "center", color: colors.text },
+  intro: { fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 21, textAlign: "center", color: colors.muted, marginBottom: 3 },
   expense: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 15, padding: 9 },
   expenseIcon: { width: 52, height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   copy: { flex: 1, gap: 3 },
   amount: { fontFamily: "MontserratSemiBold", fontSize: 23, fontVariant: ["tabular-nums"] },
   forecast: { padding: 15, borderRadius: 16, gap: 12 },
   forecastTop: { flexDirection: "row", gap: 11, alignItems: "center" },
-  forecastLabel: { flex: 1, fontFamily: "MontserratSemiBold", fontSize: 13, lineHeight: 20, color: "#21112d" },
+  forecastLabel: { flex: 1, fontFamily: "MontserratSemiBold", fontSize: 13, lineHeight: 20, color: colors.text },
   datePanel: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12, gap: 8 },
   dateText: { fontFamily: "MontserratSemiBold", fontSize: 21, lineHeight: 28, letterSpacing: -0.3, textAlign: "center", fontVariant: ["tabular-nums"] },
-  dateCountdown: { fontFamily: "PoppinsRegular", fontSize: 12, color: "#32213d", textAlign: "center" },
-  forecastExplanation: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, color: "#62586a" },
-  sectionTitle: { fontFamily: "MontserratSemiBold", fontSize: 18, color: "#21112d", marginTop: 2 },
+  dateCountdown: { fontFamily: "PoppinsRegular", fontSize: 12, color: colors.secondary, textAlign: "center" },
+  forecastExplanation: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, color: colors.muted },
+  sectionTitle: { fontFamily: "MontserratSemiBold", fontSize: 18, color: colors.text, marginTop: 2 },
   actions: { gap: 8 },
   action: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 15, padding: 11, minHeight: 66 },
   actionIcon: { width: 42, height: 42, flexShrink: 0, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  actionTitle: { fontFamily: "MontserratSemiBold", fontSize: 14, lineHeight: 19, color: "#21112d" },
-  actionHint: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 17, color: "#514452" },
-  riskBox: { backgroundColor: "#f8e9df", padding: 12, borderRadius: 13, gap: 5 },
-  riskTitle: { fontFamily: "MontserratSemiBold", fontSize: 12, color: "#8c4633" },
-  riskText: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, color: "#754b3d" },
+  actionTitle: { fontFamily: "MontserratSemiBold", fontSize: 14, lineHeight: 19, color: colors.text },
+  actionHint: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 17, color: colors.secondary },
+  riskBox: { backgroundColor: colors.warningSurface, padding: 12, borderRadius: 13, gap: 5 },
+  riskTitle: { fontFamily: "MontserratSemiBold", fontSize: 12, color: colors.warning },
+  riskText: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, color: colors.warning },
   override: { borderTopWidth: 1, paddingTop: 14, marginTop: 2, gap: 8 },
   overrideButton: { borderRadius: 13 },
   overrideContent: { paddingVertical: 5 },
-  overrideHint: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, textAlign: "center", color: "#6b5f6a" },
+  overrideHint: { fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, textAlign: "center", color: colors.muted },
 });

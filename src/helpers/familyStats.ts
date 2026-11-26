@@ -1,3 +1,4 @@
+import type { Translator } from "../i18n/messages";
 import { Member, Transaction } from "../db/interfaces";
 import { EXPENSE_CATEGORIES, getCategoryOption } from "./categories";
 import { formatPln } from "./money";
@@ -108,9 +109,10 @@ export function buildFamilyMonthStats(
   entries: Transaction[],
   members: Member[],
   monthKey: string,
-  formatMoney = formatPln
+  formatMoney = formatPln,
+  t: Translator = (source, values) => source.replace(/\{(\w+)\}/g, (placeholder, key) => String(values?.[key] ?? placeholder))
 ): FamilyMonthStats {
-  const people = peopleFrom(members);
+  const people = peopleFrom(members).map(person => person.id === SHARED_OWNER_ID ? { ...person, name: t("Wspólny") } : person);
   const monthEntries = entriesInMonth(entries, monthKey);
   const prevEntries = entriesInMonth(entries, shiftMonth(monthKey, -1));
   const now = personTotals(monthEntries, people);
@@ -124,56 +126,56 @@ export function buildFamilyMonthStats(
     awardFrom(
       "wallet",
       "💸",
-      "Portfel bez dna",
-      "Karta płacze, ale klimat jest.",
+      t("Portfel bez dna"),
+      t("Karta płacze, ale klimat jest."),
       now.map((row) => ({
         name: row.person.name,
         raw: row.spent,
         label: formatMoney(row.spent),
       })),
-      "Nikt jeszcze nie dziurawił portfela."
+      t("Nikt jeszcze nie dziurawił portfela.")
     ),
     awardFrom(
       "pleasures",
       "☕",
-      "Małe przyjemności, wielkie koszty",
-      "„Tylko kawa” i inne jakże „potrzebne” rzeczy.",
+      t("Małe przyjemności, wielkie koszty"),
+      t("„Tylko kawa” i inne jakże „potrzebne” rzeczy."),
       now.map((row) => ({
         name: row.person.name,
         raw: row.pleasures,
         label: formatMoney(row.pleasures),
       })),
-      "Zero rozrywki. Mnisi w tym domu."
+      t("Zero rozrywki. Mnisi w tym domu.")
     ),
     awardFrom(
       "shop",
       "🛒",
-      "Król zakupów",
-      "Paragonów starczy na tapetę.",
+      t("Król zakupów"),
+      t("Paragonów starczy na tapetę."),
       now.map((row) => ({
         name: row.person.name,
         raw: row.expenseCount,
-        label: row.expenseCount === 1 ? "1 transakcja" : `${row.expenseCount} transakcji`,
+        label: row.expenseCount === 1 ? t("1 transakcja") : t("Liczba transakcji: {count}", { count: row.expenseCount }),
       })),
-      "Kasowa cisza. Podejrzane."
+      t("Kasowa cisza. Podejrzane.")
     ),
     awardFrom(
       "food",
       "🍕",
-      "Głodny sukcesu",
-      "Jedzenie na mieście wzywa po imieniu.",
+      t("Głodny sukcesu"),
+      t("Jedzenie na mieście wzywa po imieniu."),
       now.map((row) => ({
         name: row.person.name,
         raw: row.food,
         label: formatMoney(row.food),
       })),
-      "Nikt nie fundował sobie menu dnia."
+      t("Nikt nie fundował sobie menu dnia.")
     ),
     awardFrom(
       "save",
       "🐷",
-      "Mistrz oszczędzania",
-      "Skarbonka bije brawo. Reszta — mniej.",
+      t("Mistrz oszczędzania"),
+      t("Skarbonka bije brawo. Reszta — mniej."),
       now
         .filter((row) => row.earned > 0)
         .map((row) => {
@@ -181,17 +183,17 @@ export function buildFamilyMonthStats(
           return {
             name: row.person.name,
             raw: rate,
-            label: `${Math.round(rate * 100)}% przychodu zostaje`,
+            label: t("{rate}% przychodu zostaje", { rate: Math.round(rate * 100) }),
           };
         }),
-      "Najpierw wpływy, potem laury.",
+      t("Najpierw wpływy, potem laury."),
       () => true
     ),
     awardFrom(
       "inflation",
       "📈",
-      "Inflacja osobista",
-      "Ceny w sklepie? Nie. To ktoś z domu.",
+      t("Inflacja osobista"),
+      t("Ceny w sklepie? Nie. To ktoś z domu."),
       now.map((row) => {
         const before = prevById[row.person.id]?.spent ?? 0;
         const delta = row.spent - before;
@@ -201,13 +203,13 @@ export function buildFamilyMonthStats(
           raw: pct,
           label:
             before > 0
-              ? `${delta >= 0 ? "+" : ""}${Math.round(pct * 100)}% vs poprzedni miesiąc`
+              ? t("{rate}% względem poprzedniego miesiąca", { rate: (delta >= 0 ? "+" : "") + Math.round(pct * 100) })
               : row.spent > 0
-                ? "z zera na orbitę"
-                : "bez zmian",
+                ? t("z zera na orbitę")
+                : t("bez zmian"),
         };
       }),
-      "Wydatki stoją w miejscu. Nuda, ale tania."
+      t("Wydatki stoją w miejscu. Nuda, ale tania.")
     ),
   ];
 

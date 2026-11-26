@@ -1,9 +1,10 @@
+import type { AppColors } from "../helpers/colors";
 import { useTranslation } from "../i18n/messages";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 import { Member } from "../db/interfaces";
 import { SHARED_OWNER_ID } from "../helpers/owners";
 
@@ -11,6 +12,7 @@ type OwnerPickerProps = {
   members: Member[];
   value: number | null;
   onChange: (memberId: number | null) => void;
+  purpose?: "owner" | "payer" | "income";
 };
 
 function initials(name: string) {
@@ -20,34 +22,48 @@ function initials(name: string) {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-export default function OwnerPicker({ members, value, onChange }: OwnerPickerProps) {
+export default function OwnerPicker({ members, value, onChange, purpose = "owner" }: OwnerPickerProps) {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill } = useAccent();
   const selected = value ?? SHARED_OWNER_ID;
+  const choosingPayer = purpose === "payer";
+  const title = t(choosingPayer ? "Kto płacił?" : purpose === "income" ? "Do czyjego portfela?" : "Dla kogo");
 
   if (members.length === 0) {
-    return null;
+    return purpose === "owner" ? null : (
+      <View style={styles.wrap}>
+        <Text style={styles.label}>{title}</Text>
+        <Text style={styles.hint}>{t("Najpierw dodaj domownika w profilu.")}</Text>
+      </View>
+    );
   }
 
   const options = [
-    { id: SHARED_OWNER_ID, label: t("Wspólny"), hint: t("Cała rodzina"), kind: "shared" as const },
+    ...(purpose === "owner" ? [
+      { id: SHARED_OWNER_ID, label: t("Wspólny"), hint: t("Cała rodzina"), kind: "shared" as const },
+    ] : []),
     ...members.map((member) => ({
       id: member.id,
       label: member.name,
-      hint: t(member.role === "employee" ? "Pracownik" : "Członek rodziny"),
+      hint: t(purpose !== "owner"
+        ? "Saldo osobiste"
+        : member.role === "employee" ? "Pracownik" : "Członek rodziny"),
       kind: "person" as const,
     })),
   ];
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{t("Dla kogo")}</Text>
+      <Text style={styles.label}>{title}</Text>
       <View style={styles.list}>
         {options.map((option) => {
           const isSelected = option.id === selected;
           return (
             <Pressable
               key={option.id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: isSelected }}
               onPress={() => onChange(option.id === SHARED_OWNER_ID ? null : option.id)}
               style={[
                 styles.card,
@@ -56,7 +72,7 @@ export default function OwnerPicker({ members, value, onChange }: OwnerPickerPro
               ]}
             >
               {option.kind === "shared" ? (
-                <View style={[styles.avatar, { backgroundColor: isSelected ? accent : surfaces.surfaceStrong }]}>
+                <View style={[styles.avatar, { backgroundColor: isSelected ? accentFill : surfaces.surfaceStrong }]}>
                   <MaterialCommunityIcons
                     name="home-heart"
                     size={22}
@@ -64,7 +80,7 @@ export default function OwnerPicker({ members, value, onChange }: OwnerPickerPro
                   />
                 </View>
               ) : (
-                <View style={[styles.avatar, { backgroundColor: isSelected ? accent : surfaces.surfaceStrong }]}>
+                <View style={[styles.avatar, { backgroundColor: isSelected ? accentFill : surfaces.surfaceStrong }]}>
                   <Text style={[styles.initials, { color: isSelected ? "#fff" : accent }]}>
                     {initials(option.label)}
                   </Text>
@@ -91,14 +107,14 @@ export default function OwnerPicker({ members, value, onChange }: OwnerPickerPro
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   wrap: {
     marginBottom: 14,
   },
   label: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginBottom: 10,
   },
   list: {
@@ -131,12 +147,12 @@ const styles = StyleSheet.create({
   name: {
     fontFamily: "MontserratSemiBold",
     fontSize: 15,
-    color: "#1f1220",
+    color: colors.text,
   },
   hint: {
     fontFamily: "PoppinsRegular",
     fontSize: 12,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 1,
   },
   radio: {

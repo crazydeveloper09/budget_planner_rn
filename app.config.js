@@ -24,9 +24,12 @@ function resolveGoogleServicesFile(isDevelopment) {
 
 module.exports = ({ config }) => {
   const isDevelopment = process.env.APP_VARIANT === "development";
+  const isRecovery = process.env.APP_VARIANT === "recovery";
   const googleServicesFile = resolveGoogleServicesFile(isDevelopment);
   return {
     ...config,
+    extra: { ...config.extra, appVariant: isRecovery ? "recovery" : isDevelopment ? "development" : "production" },
+    ...(isRecovery ? { updates: { ...config.updates, enabled: false } } : {}),
     name: isDevelopment ? "Budget Planner Dev" : config.name,
     scheme: isDevelopment ? "budgetplanner-dev" : config.scheme,
     plugins: [...(config.plugins ?? []), ["expo-dev-client", { addGeneratedScheme: false }]],

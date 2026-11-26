@@ -1,3 +1,5 @@
+import { useThemeStyles } from "../contexts/ThemeContext";
+import type { AppColors } from "../helpers/colors";
 import { useTranslation } from "../i18n/messages";
 import React, { useCallback, useState } from "react";
 import { useFocusEffect } from "@react-navigation/native";
@@ -11,6 +13,7 @@ export default function ExpenseNameInput({ profileId, value, onChange, onSuggest
   onChange: (value: string) => void;
   onSuggest: (shop: Shop) => void;
 }) {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const [focused, setFocused] = useState(false);
   const [accepted, setAccepted] = useState<string | null>(null);
@@ -57,7 +60,7 @@ export default function ExpenseNameInput({ profileId, value, onChange, onSuggest
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   field: { marginBottom: 12 },
-  input: { backgroundColor: "#fff" },
+  input: { backgroundColor: colors.input },
 });

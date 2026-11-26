@@ -1,19 +1,21 @@
 import React, { useEffect } from "react";
 import { ActivityIndicator, Image, StatusBar, StyleSheet, Text, View } from "react-native";
 import * as SplashScreen from "expo-splash-screen";
+import { useAccent } from "../contexts/ThemeContext";
 
 export default function LoadingScreen() {
+  const { accentFill, colors, isDark } = useAccent();
   useEffect(() => {
     void SplashScreen.hideAsync().catch(() => undefined);
   }, []);
 
   return (
-    <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#702963" />
+    <View style={[styles.root, { backgroundColor: isDark ? colors.background : accentFill }]}>
+      <StatusBar barStyle="light-content" />
       <Image source={require("../../assets/icon.png")} style={styles.mark} resizeMode="contain" />
       <Text style={styles.title}>Budget</Text>
-      <Text style={styles.subtitle}>Planner</Text>
-      <ActivityIndicator size="large" color="#ffffff" style={styles.spinner} />
+      <Text style={[styles.subtitle, { color: isDark ? colors.muted : "#ffffff" }]}>Planner</Text>
+      <ActivityIndicator size="large" color={isDark ? colors.muted : "#ffffff"} style={styles.spinner} />
     </View>
   );
 }
@@ -21,7 +23,6 @@ export default function LoadingScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#702963",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 32,
@@ -41,7 +42,6 @@ const styles = StyleSheet.create({
   subtitle: {
     fontFamily: "PoppinsRegular",
     fontSize: 28,
-    color: "#e3c7e0",
     marginTop: -2,
     marginBottom: 28,
   },

@@ -1,4 +1,5 @@
 import { Transaction, User, WalletAdjustment } from "../db/interfaces";
+import { transactionWalletMember } from "./wallet";
 import { toIsoDate } from "./dates";
 
 export type WalletHistoryDay = {
@@ -17,14 +18,16 @@ export function walletHistoryDays(profile: User | null, entries: Transaction[], 
     if (!days.has(date)) days.set(date, { date, transactions: [], adjustments: [], income: 0, expense: 0, correction: 0 });
     return days.get(date)!;
   };
+  const familyIds = profile.accountType === "family" ? new Set(profile.walletMembers?.map(member => member.id)) : null;
   for (const entry of entries) {
     if (entry.regular || entry.date > today) continue;
+    if (familyIds && !familyIds.has(transactionWalletMember(entry) ?? 0)) continue;
     const group = day(entry.date);
     group.transactions.push(entry);
     if (entry.type === "income") group.income += entry.amount;
     else group.expense += entry.amount;
   }
-  const history = profile.walletHistory?.length ? profile.walletHistory : profile.walletBalance == null ? [] : [{
+  const history = profile.walletHistory?.length ? profile.walletHistory : profile.accountType === "family" || profile.walletBalance == null ? [] : [{
     id: "legacy-baseline", date: profile.walletSetOn ?? today, createdAt: null, before: null, after: profile.walletBalance,
   }];
   for (const adjustment of history) {

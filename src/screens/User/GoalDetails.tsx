@@ -1,6 +1,6 @@
+import type { AppColors } from "../../helpers/colors";
 import { useLanguage } from "../../i18n/language";
 import { useTranslation } from "../../i18n/messages";
-import tinycolor from "tinycolor2";
 import GoalPriorityPicker from "../../components/GoalPriorityPicker";
 import GoalCategoryPicker, { goalCategoryIcon } from "../../components/GoalCategoryPicker";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -14,7 +14,7 @@ import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useProfile } from "../../contexts/ProfileContext";
 import { useFinance } from "../../contexts/FinanceContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { dateAfterDays, daysBetween, goalLimitScenario, goalPlan } from "../../helpers/goalPlan";
 import { parseAmount } from "../../helpers/money";
 import { useMoney } from "../../helpers/useMoney";
@@ -22,6 +22,7 @@ import { parsePickedDate, toIsoDate } from "../../helpers/dates";
 
 type Routes = { GoalDetails: { goalId: string } };
 export default function GoalDetailsScreen() {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { currency, formatMoney } = useMoney();
@@ -29,8 +30,8 @@ export default function GoalDetailsScreen() {
   const navigation = useNavigation();
   const { profile, members, goals, updateGoal, canAdmin } = useProfile();
   const { entries } = useFinance();
-  const { accent, surfaces } = useAccent();
-  const planTint = tinycolor.mix(accent, "#ffffff", 94).toHexString();
+  const { accent, surfaces, colors, accentFill, isDark } = useAccent();
+  const planTint = surfaces.surface;
   const appearance = { divider: surfaces.border };
   const insets = useSafeAreaInsets();
   const goal = goals.find(item => item.id === params.goalId);
@@ -70,18 +71,18 @@ export default function GoalDetailsScreen() {
   const required = plan.requiredDaily == null ? null : Math.ceil(plan.requiredDaily * scale * 100) / 100;
   const pace = plan.dailySaving == null ? null : plan.dailySaving * scale;
   const onTrack = !plan.overdue && plan.requiredDaily != null && plan.dailySaving != null && plan.dailySaving >= plan.requiredDaily;
-  const statusColor = plan.remaining === 0 || onTrack ? "#247249" : "#975130";
+  const statusColor = plan.remaining === 0 || onTrack ? colors.positive : colors.warning;
   const openEditor = () => { setTitleDraft(goal.title); setTargetDraft(String(goal.targetAmount).replace(".", ",")); setDraft(String(goal.savedAmount).replace(".", ",")); setCategoryDraft(goal.category ?? "Inne"); setPriorityDraft(goal.priority ?? 2); setDeadlineDraft(goal.deadline); setPanel("edit"); };
   const row = (icon: React.ComponentProps<typeof MaterialCommunityIcons>["name"], label: string, value: string, color?: string) => <View key={label} style={[styles.planRow, { borderBottomColor: surfaces.border }]}><MaterialCommunityIcons name={icon} size={22} color={accent} /><Text style={styles.rowLabel}>{label}</Text><Text style={[styles.rowValue, color ? { color } : null]}>{value}</Text></View>;
   return <View style={styles.screen}>
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 24) + 104 }]}>
-      <View style={[styles.summary, { backgroundColor: surfaces.surface, borderColor: "rgba(255,255,255,0.85)" }]}>
+      <View style={[styles.summary, { backgroundColor: surfaces.surface, borderColor: surfaces.border }]}>
         <View style={styles.summaryTop}>
           <View style={[styles.goalIcon, { backgroundColor: surfaces.surfaceStrong }]}><MaterialCommunityIcons name={goalCategoryIcon(goal.category)} size={43} color={accent} /></View>
           <View style={styles.summaryCopy}><Text style={styles.heroTitle}>{goal.title}</Text><Text style={styles.hint}>{t("Cel oszczędnościowy")}</Text><Text style={styles.targetValue}>{formatMoney(goal.targetAmount)}</Text></View>
           {canAdmin ? <IconButton icon="pencil-outline" iconColor={accent} containerColor={surfaces.surfaceStrong} size={21} accessibilityLabel={t("Edytuj cel")} onPress={openEditor} /> : null}
         </View>
-        <View style={styles.progressRow}><View style={[styles.progressTrack, { backgroundColor: surfaces.border }]} accessibilityRole="progressbar" accessibilityLabel={t("Szacowany postęp celu")} accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}><View style={[styles.progressFill, { backgroundColor: accent, width: `${progress * 100}%` }]} /></View><Text style={styles.percent}>{Math.round(progress * 100)}%</Text></View>
+        <View style={styles.progressRow}><View style={[styles.progressTrack, { backgroundColor: surfaces.border }]} accessibilityRole="progressbar" accessibilityLabel={t("Szacowany postęp celu")} accessibilityValue={{ min: 0, max: 100, now: Math.round(progress * 100) }}><View style={[styles.progressFill, { backgroundColor: accentFill, width: `${progress * 100}%` }]} /></View><Text style={styles.percent}>{Math.round(progress * 100)}%</Text></View>
         <View style={styles.summaryFooter}><Text style={styles.footerValue}>{t("Odłożone:")}{" "}<Text style={styles.bold}>{formatMoney(plan.saved)}</Text></Text><Text style={styles.footerValue}>{t("Pozostało:")}{" "}<Text style={styles.bold}>{formatMoney(plan.remaining)}</Text></Text></View>
         <Text style={styles.small}>{t("Postęp obejmuje szacunek z niewykorzystanych limitów.")}</Text>
       </View>
@@ -92,7 +93,7 @@ export default function GoalDetailsScreen() {
           ? t("Przed tym celem: {count} · pozostało do sfinansowania {amount}. Prognoza uwzględnia tę kolejkę.", { count: plan.aheadCount, amount: formatMoney(plan.aheadAmount) })
           : t("Ten cel nie czeka na sfinansowanie innych celów.")}
       </Text></View>
-      <View style={styles.cadences}>{(["month", "week", "day"] as const).map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: cadence === value }} onPress={() => setCadence(value)} style={[styles.cadence, { backgroundColor: cadence === value ? accent : planTint }]}><MaterialCommunityIcons name="calendar-outline" size={18} color={cadence === value ? "#fff" : accent} /><Text style={[styles.cadenceText, { color: cadence === value ? "#fff" : "#514452" }]}>{cadenceLabels[value]}</Text></Pressable>)}</View>
+      <View style={styles.cadences}>{(["month", "week", "day"] as const).map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: cadence === value }} onPress={() => setCadence(value)} style={[styles.cadence, { backgroundColor: cadence === value ? accentFill : planTint }]}><MaterialCommunityIcons name="calendar-outline" size={18} color={cadence === value ? "#fff" : accent} /><Text style={[styles.cadenceText, { color: cadence === value ? "#fff" : colors.secondary }]}>{cadenceLabels[value]}</Text></Pressable>)}</View>
       <View style={[styles.callout, { backgroundColor: planTint }]}><MaterialCommunityIcons name="bullseye-arrow" size={36} color={accent} /><Text style={styles.calloutText}>
         {plan.remaining === 0 ? t("Według zapisanego postępu cel jest osiągnięty.")
           : plan.overdue ? t("Termin celu minął. Ustaw nową datę, aby przeliczyć plan.")
@@ -104,9 +105,9 @@ export default function GoalDetailsScreen() {
         {row("calendar-check-outline", t("Wybrany termin"), goal.deadline ? dateLabel(goal.deadline) : t("Nie ustawiono"))}
         {row("clock-outline", t("Pozostały czas"), deadlineDays == null ? "—" : deadlineDays < 0 ? t("Termin minął") : deadlineDays === 0 ? t("Dzisiaj") : t("Dni: {count}", { count: deadlineDays }))}
         {row("database-outline", t(plan.aheadCount > 0 ? "Wymagane dla kolejki" : "Wymagane odkładanie"), plan.overdue || required == null ? "—" : `${formatMoney(required)} ${cadenceUnit}`)}
-        {row("chart-bar", t("Tempo wspólnej puli"), pace == null ? t("Brak danych") : `${formatMoney(pace)} ${cadenceUnit}`, onTrack ? "#247249" : undefined)}
+        {row("chart-bar", t("Tempo wspólnej puli"), pace == null ? t("Brak danych") : `${formatMoney(pace)} ${cadenceUnit}`, onTrack ? colors.positive : undefined)}
       </View>
-      <View style={[styles.status, { backgroundColor: plan.remaining === 0 || onTrack ? "#e0f2e4" : "#f7eadd" }]}><MaterialCommunityIcons name={plan.remaining === 0 || onTrack ? "rocket-launch-outline" : "information-outline"} size={29} color={statusColor} /><View style={styles.summaryCopy}><Text style={[styles.title, { color: statusColor }]}>{plan.remaining === 0 ? t("Cel osiągnięty według szacunku") : onTrack ? t("Tempo wystarcza do terminu") : plan.overdue ? t("Plan wymaga nowego terminu") : plan.dailySaving == null ? t("Potrzebujemy historii wydatków") : goal.deadline ? t("Sprawdź plan oszczędzania") : t("Ustal termin swojego celu")}</Text><Text style={styles.hint}>{plan.remaining === 0 ? t("Sprawdź rzeczywisty stan odłożonych pieniędzy.") : plan.estimatedDate ? t("Przy obecnym tempie przewidywany termin to {date}.", { date: dateLabel(plan.estimatedDate) }) : t("Prognoza pojawi się, gdy zapisane wydatki pozwolą wyliczyć dodatnie tempo oszczędzania.")}</Text></View></View>
+      <View style={[styles.status, { backgroundColor: plan.remaining === 0 || onTrack ? colors.positiveSurface : colors.warningSurface }]}><MaterialCommunityIcons name={plan.remaining === 0 || onTrack ? "rocket-launch-outline" : "information-outline"} size={29} color={statusColor} /><View style={styles.summaryCopy}><Text style={[styles.title, { color: statusColor }]}>{plan.remaining === 0 ? t("Cel osiągnięty według szacunku") : onTrack ? t("Tempo wystarcza do terminu") : plan.overdue ? t("Plan wymaga nowego terminu") : plan.dailySaving == null ? t("Potrzebujemy historii wydatków") : goal.deadline ? t("Sprawdź plan oszczędzania") : t("Ustal termin swojego celu")}</Text><Text style={styles.hint}>{plan.remaining === 0 ? t("Sprawdź rzeczywisty stan odłożonych pieniędzy.") : plan.estimatedDate ? t("Przy obecnym tempie przewidywany termin to {date}.", { date: dateLabel(plan.estimatedDate) }) : t("Prognoza pojawi się, gdy zapisane wydatki pozwolą wyliczyć dodatnie tempo oszczędzania.")}</Text></View></View>
       <FinanceDisclosure><Text style={styles.hint}>
         {[
           t("Odłożone ręcznie: {saved}. Szacunek z limitów: {estimated}.", { saved: formatMoney(goal.savedAmount), estimated: formatMoney(plan.autoSaved) }),
@@ -115,7 +116,7 @@ export default function GoalDetailsScreen() {
           t("Miesiąc w przeliczeniu oznacza 30 dni, tydzień 7 dni. Prognoza zakłada podobne wydatki i nie gwarantuje dostępności pieniędzy."),
         ].join(" ")}
       </Text></FinanceDisclosure>
-      <View style={styles.bottomActions}><Button mode="outlined" icon={({ color }) => <MaterialCommunityIcons name="calculator-variant-outline" size={22} color={color} />} style={[styles.bottomButton, { borderColor: accent }]} textColor={accent} compact labelStyle={styles.bottomButtonLabel} contentStyle={styles.buttonContent} onPress={() => setPanel("simulation")}>{t("Symulacja")}</Button><Button mode="contained" icon={({ color }) => <MaterialCommunityIcons name="lightbulb-outline" size={22} color={color} />} style={styles.bottomButton} buttonColor={accent} compact labelStyle={styles.bottomButtonLabel} contentStyle={styles.buttonContent} onPress={() => setPanel("advice")}>{t("Porady")}</Button></View>
+      <View style={styles.bottomActions}><Button mode="outlined" icon={({ color }) => <MaterialCommunityIcons name="calculator-variant-outline" size={22} color={color} />} style={[styles.bottomButton, { borderColor: accent }]} textColor={accent} compact labelStyle={styles.bottomButtonLabel} contentStyle={styles.buttonContent} onPress={() => setPanel("simulation")}>{t("Symulacja")}</Button><Button mode="contained" icon={({ color }) => <MaterialCommunityIcons name="lightbulb-outline" size={22} color={color} />} style={styles.bottomButton} buttonColor={accentFill} textColor="#fff" compact labelStyle={styles.bottomButtonLabel} contentStyle={styles.buttonContent} onPress={() => setPanel("advice")}>{t("Porady")}</Button></View>
     </ScrollView>
     <Modal visible={panel != null} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => { if (!saving) { setDateOpen(false); setPanel(null); } }}>
       <SafeAreaView style={styles.screen}>
@@ -129,7 +130,7 @@ export default function GoalDetailsScreen() {
             <TextInput mode="outlined" label={`${t("Ręcznie odłożone")} (${currency})`} value={draft} onChangeText={setDraft} keyboardType="decimal-pad" disabled={saving} />
             <Button mode="outlined" icon="calendar-outline" textColor={accent} disabled={saving} onPress={() => setDateOpen(true)}>{deadlineDraft ? dateLabel(deadlineDraft) : t("Ustaw termin celu")}</Button>
             {deadlineDraft ? <Button disabled={saving} onPress={() => setDeadlineDraft(null)}>{t("Usuń termin")}</Button> : null}
-            <Button mode="contained" buttonColor={accent} loading={saving} disabled={saving || !titleDraft.trim() || parseAmount(targetDraft) == null || (parseAmount(targetDraft) ?? 0) <= 0 || parseAmount(draft) == null} onPress={async () => {
+            <Button mode="contained" buttonColor={accentFill} textColor="#fff" loading={saving} disabled={saving || !titleDraft.trim() || parseAmount(targetDraft) == null || (parseAmount(targetDraft) ?? 0) <= 0 || parseAmount(draft) == null} onPress={async () => {
               const target = parseAmount(targetDraft), saved = parseAmount(draft); if (target == null || target <= 0 || saved == null || saving) return;
               setSaving(true); try { await updateGoal(goal.id, { title: titleDraft.trim(), category: categoryDraft, priority: priorityDraft, targetAmount: target, savedAmount: saved, deadline: deadlineDraft }); setPanel(null); } catch { Alert.alert(t("Nie zapisano celu"), t("Spróbuj ponownie.")); } finally { setSaving(false); }
             }}>{t("Zapisz zmiany")}</Button>
@@ -158,7 +159,7 @@ export default function GoalDetailsScreen() {
       <View style={styles.sectionHeading}><Text style={styles.title}>{t("Gdzie ograniczyć wydatki")}</Text></View>
       <Text style={styles.hint}>{t("Wybierz kategorie, w których możesz ograniczyć wydatki o 20%. To symulacja — nie zmienia Twoich limitów ani zapisanych operacji.")}</Text>
       {plan.suggestions.length ? plan.suggestions.map(item => <Pressable key={item.category} accessibilityRole="checkbox" accessibilityState={{ checked: cuts.includes(item.category) }} accessibilityLabel={t("{category}, oszczędność {amount} dziennie", { category: t(item.category), amount: formatMoney(item.dailyCut) })} onPress={() => setCuts(current => current.includes(item.category) ? current.filter(value => value !== item.category) : [...current, item.category])} style={[styles.category, { borderColor: appearance.divider }]}>
-        <MaterialCommunityIcons name={cuts.includes(item.category) ? "checkbox-marked" : "checkbox-blank-outline"} size={23} color={cuts.includes(item.category) ? accent : "#9a8a96"} />
+        <MaterialCommunityIcons name={cuts.includes(item.category) ? "checkbox-marked" : "checkbox-blank-outline"} size={23} color={cuts.includes(item.category) ? accent : colors.iconMuted} />
         <View style={styles.categoryCopy}><Text style={styles.title}>{t(item.category)}</Text><Text style={styles.hint}>{t("−20% z {amount}", { amount: formatMoney(item.amount) })}</Text></View>
         <View style={styles.categoryAmount}><Text style={[styles.categoryValue, { color: accent }]}>+{formatMoney(item.dailyCut)}</Text><Text style={styles.hint}>{cadenceLabels.day.toLocaleLowerCase(locale)}</Text></View>
       </Pressable>) : <Text style={styles.hint}>{t("Brak wydatków w kategoriach do porównania. Sugestie pojawią się po zapisaniu codziennych zakupów.")}</Text>}
@@ -172,34 +173,34 @@ export default function GoalDetailsScreen() {
             <Text style={styles.hint}>{t("Jeśli ograniczenie wydatków nie wystarczy, rozważ późniejszy termin lub niższą kwotę celu. Wybrane warianty nie zmieniają automatycznie Twojego budżetu.")}</Text>
           </> : null}
         </ScrollView>
-        <DateTimePickerModal isVisible={dateOpen} mode="date" date={deadlineDraft ? parsePickedDate(deadlineDraft) : new Date()} onConfirm={date => { setDeadlineDraft(toIsoDate(date)); setDateOpen(false); }} onCancel={() => setDateOpen(false)} confirmTextIOS={t("Wybierz")} cancelTextIOS={t("Anuluj")} locale={locale} />
+        <DateTimePickerModal themeVariant={isDark ? "dark" : "light"} isVisible={dateOpen} mode="date" date={deadlineDraft ? parsePickedDate(deadlineDraft) : new Date()} onConfirm={date => { setDeadlineDraft(toIsoDate(date)); setDateOpen(false); }} onCancel={() => setDateOpen(false)} confirmTextIOS={t("Wybierz")} cancelTextIOS={t("Anuluj")} locale={locale} />
       </SafeAreaView>
     </Modal>
   </View>;
 }
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   queueNotice: { flexDirection: "row", gap: 10, padding: 12, borderRadius: 12, alignItems: "flex-start" },
-  queueText: { flex: 1, fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, color: "#514452" },
+  queueText: { flex: 1, fontFamily: "PoppinsRegular", fontSize: 11, lineHeight: 18, color: colors.secondary },
   summary: { padding: 16, borderRadius: 22, borderWidth: 1, gap: 14, shadowColor: "#45243f", shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.07, shadowRadius: 5, elevation: 2 },
   summaryTop: { flexDirection: "row", gap: 12, alignItems: "center" },
   goalIcon: { width: 72, height: 72, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   summaryCopy: { flex: 1, gap: 6 },
-  targetValue: { fontFamily: "MontserratSemiBold", fontSize: 25, color: "#21112d", fontVariant: ["tabular-nums"] },
+  targetValue: { fontFamily: "MontserratSemiBold", fontSize: 25, color: colors.text, fontVariant: ["tabular-nums"] },
   progressRow: { flexDirection: "row", gap: 10, alignItems: "center" },
-  percent: { fontFamily: "MontserratSemiBold", fontSize: 14, color: "#21112d" },
+  percent: { fontFamily: "MontserratSemiBold", fontSize: 14, color: colors.text },
   summaryFooter: { flexDirection: "row", justifyContent: "space-between", gap: 10, flexWrap: "wrap" },
-  footerValue: { fontFamily: "PoppinsRegular", fontSize: 12, color: "#514452" },
-  bold: { fontFamily: "MontserratSemiBold", color: "#21112d" },
-  small: { fontFamily: "PoppinsRegular", fontSize: 10, lineHeight: 16, color: "#78677d" },
-  sectionTitle: { fontFamily: "MontserratSemiBold", fontSize: 19, lineHeight: 26, color: "#21112d", flexShrink: 1 },
+  footerValue: { fontFamily: "PoppinsRegular", fontSize: 12, color: colors.secondary },
+  bold: { fontFamily: "MontserratSemiBold", color: colors.text },
+  small: { fontFamily: "PoppinsRegular", fontSize: 10, lineHeight: 16, color: colors.iconMuted },
+  sectionTitle: { fontFamily: "MontserratSemiBold", fontSize: 19, lineHeight: 26, color: colors.text, flexShrink: 1 },
   cadences: { flexDirection: "row", gap: 7 },
   cadence: { flex: 1, paddingVertical: 13, paddingHorizontal: 5, borderRadius: 12, flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 5 },
   cadenceText: { fontFamily: "PoppinsRegular", fontSize: 11 },
   callout: { borderRadius: 17, padding: 16, flexDirection: "row", gap: 14, alignItems: "center" },
-  calloutText: { fontFamily: "PoppinsRegular", fontSize: 14, lineHeight: 23, color: "#32213d", flex: 1 },
+  calloutText: { fontFamily: "PoppinsRegular", fontSize: 14, lineHeight: 23, color: colors.secondary, flex: 1 },
   planRow: { flexDirection: "row", alignItems: "center", gap: 10, borderBottomWidth: 1, paddingVertical: 14, flexWrap: "wrap" },
-  rowLabel: { flex: 1, fontFamily: "PoppinsRegular", fontSize: 12, color: "#32213d", minWidth: 100 },
-  rowValue: { fontFamily: "MontserratSemiBold", fontSize: 13, color: "#21112d", maxWidth: "60%", textAlign: "right" },
+  rowLabel: { flex: 1, fontFamily: "PoppinsRegular", fontSize: 12, color: colors.secondary, minWidth: 100 },
+  rowValue: { fontFamily: "MontserratSemiBold", fontSize: 13, color: colors.text, maxWidth: "60%", textAlign: "right" },
   status: { borderRadius: 18, padding: 18, flexDirection: "row", gap: 13, alignItems: "flex-start" },
   bottomActions: { flexDirection: "row", gap: 12, paddingTop: 8, flexWrap: "wrap" },
   bottomButton: { flex: 1, minWidth: 120, borderRadius: 12 },
@@ -209,15 +210,15 @@ const styles = StyleSheet.create({
   button: { borderRadius: 12 },
   inputOutline: { borderRadius: 12 },
   sectionHeading: { flexDirection: "row", alignItems: "center", gap: 12 },
-  screen: { flex: 1, backgroundColor: "#fff" },
-  heroTitle: { fontFamily: "MontserratSemiBold", fontSize: 20, lineHeight: 27, color: "#1f1220" },
-  progressTrack: { flex: 1, height: 10, borderRadius: 4, backgroundColor: "#eee8ed", overflow: "hidden", marginTop: 8 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  heroTitle: { fontFamily: "MontserratSemiBold", fontSize: 20, lineHeight: 27, color: colors.text },
+  progressTrack: { flex: 1, height: 10, borderRadius: 4, backgroundColor: colors.track, overflow: "hidden", marginTop: 8 },
   progressFill: { height: "100%", borderRadius: 4 },
   content: { padding: 16, gap: 18, width: "100%", maxWidth: 640, alignSelf: "center" }, card: { borderTopWidth: 1, paddingTop: 24, paddingBottom: 4, gap: 16 },
-  title: { fontFamily: "MontserratSemiBold", fontSize: 16, lineHeight: 24, color: "#1f1220", flexShrink: 1 },
-  hero: { fontFamily: "MontserratSemiBold", fontSize: 40, lineHeight: 54, letterSpacing: -1.5, color: "#1f1220", fontVariant: ["tabular-nums"] },
-  value: { fontFamily: "MontserratSemiBold", fontSize: 21, lineHeight: 30, color: "#1f1220" },
-  hint: { fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 21, color: "#6b5f6a" },
+  title: { fontFamily: "MontserratSemiBold", fontSize: 16, lineHeight: 24, color: colors.text, flexShrink: 1 },
+  hero: { fontFamily: "MontserratSemiBold", fontSize: 40, lineHeight: 54, letterSpacing: -1.5, color: colors.text, fontVariant: ["tabular-nums"] },
+  value: { fontFamily: "MontserratSemiBold", fontSize: 21, lineHeight: 30, color: colors.text },
+  hint: { fontFamily: "PoppinsRegular", fontSize: 13, lineHeight: 21, color: colors.muted },
   categoryCopy: { flex: 1, gap: 4 },
   categoryAmount: { alignItems: "flex-end", gap: 4 },
   categoryValue: { fontFamily: "MontserratSemiBold", fontSize: 16 },

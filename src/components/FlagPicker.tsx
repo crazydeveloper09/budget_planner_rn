@@ -1,9 +1,10 @@
+import type { AppColors } from "../helpers/colors";
 import React, { useState } from "react";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 import { useTranslation } from "../i18n/messages";
 
 type Option<Value extends string> = {
@@ -25,8 +26,9 @@ type Props<Value extends string> = {
 export default function FlagPicker<Value extends string>({
   title, icon, value, options, onChange, disabled,
 }: Props<Value>) {
+  const styles = useThemeStyles(createStyles);
   const [open, setOpen] = useState(false);
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors } = useAccent();
   const insets = useSafeAreaInsets();
   const t = useTranslation();
   const selected = options.find(option => option.value === value);
@@ -45,7 +47,7 @@ export default function FlagPicker<Value extends string>({
         }}
         style={({ pressed }) => [
           styles.field, disabled && styles.disabled,
-          { borderColor: surfaces.border, backgroundColor: pressed ? surfaces.surface : "#fff" },
+          { borderColor: surfaces.border, backgroundColor: pressed ? surfaces.surface : colors.background },
         ]}
       >
         <View style={[styles.flagTile, { backgroundColor: surfaces.surface }]}>
@@ -75,7 +77,7 @@ export default function FlagPicker<Value extends string>({
                 onPress={close}
                 style={({ pressed }) => [styles.close, pressed && { backgroundColor: surfaces.surfaceStrong }]}
               >
-                <MaterialCommunityIcons name="close" size={22} color="#514353" />
+                <MaterialCommunityIcons name="close" size={22} color={colors.secondary} />
               </Pressable>
             </View>
             <ScrollView bounces={false} style={styles.list} contentContainerStyle={styles.options}>
@@ -95,11 +97,11 @@ export default function FlagPicker<Value extends string>({
                       styles.option,
                       {
                         borderColor: checked ? surfaces.border : "transparent",
-                        backgroundColor: checked ? surfaces.surfaceStrong : pressed ? surfaces.surface : "#fff",
+                        backgroundColor: checked ? surfaces.surfaceStrong : pressed ? surfaces.surface : colors.background,
                       },
                     ]}
                   >
-                    <View style={[styles.flagTile, { backgroundColor: checked ? "#fff" : surfaces.surface }]}>
+                    <View style={[styles.flagTile, { backgroundColor: checked ? colors.background : surfaces.surface }]}>
                       <Text style={styles.flag}>{option.flag}</Text>
                     </View>
                     <View style={styles.fieldCopy}>
@@ -109,7 +111,7 @@ export default function FlagPicker<Value extends string>({
                     <MaterialCommunityIcons
                       name={checked ? "check-circle" : "radiobox-blank"}
                       size={21}
-                      color={checked ? accent : "#817683"}
+                      color={checked ? accent : colors.iconMuted}
                     />
                   </Pressable>
                 );
@@ -122,7 +124,7 @@ export default function FlagPicker<Value extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   disabled: { opacity: 0.6 },
   field: {
     minHeight: 68, flexDirection: "row", alignItems: "center", gap: 12,
@@ -134,22 +136,22 @@ const styles = StyleSheet.create({
   },
   flag: { fontSize: 22, textAlign: "center" },
   fieldCopy: { flex: 1, gap: 2 },
-  detail: { fontFamily: "PoppinsRegular", fontSize: 12, color: "#635665" },
-  label: { fontFamily: "PoppinsRegular", fontSize: 12, color: "#635665" },
-  selected: { fontFamily: "MontserratSemiBold", fontSize: 16, color: "#1f1220" },
+  detail: { fontFamily: "PoppinsRegular", fontSize: 12, color: colors.muted },
+  label: { fontFamily: "PoppinsRegular", fontSize: 12, color: colors.muted },
+  selected: { fontFamily: "MontserratSemiBold", fontSize: 16, color: colors.text },
   overlay: {
     flex: 1, justifyContent: "flex-end", alignItems: "center",
-    paddingHorizontal: 12, backgroundColor: "rgba(28, 18, 31, 0.55)",
+    paddingHorizontal: 12, backgroundColor: colors.overlay,
   },
   sheet: {
     width: "100%", maxWidth: 420, maxHeight: "85%", flexShrink: 1,
-    overflow: "hidden", borderRadius: 26, backgroundColor: "#fff",
+    overflow: "hidden", borderRadius: 26, backgroundColor: colors.background,
   },
   header: {
     flexDirection: "row", alignItems: "center", gap: 11,
     paddingVertical: 8, paddingLeft: 17, paddingRight: 10,
   },
-  title: { flex: 1, fontFamily: "MontserratSemiBold", fontSize: 17, color: "#1f1220" },
+  title: { flex: 1, fontFamily: "MontserratSemiBold", fontSize: 17, color: colors.text },
   close: {
     width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center",
   },
@@ -159,6 +161,6 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52,
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 15, borderWidth: 1,
   },
-  optionLabel: { fontFamily: "PoppinsRegular", fontSize: 14, color: "#1f1220" },
+  optionLabel: { fontFamily: "PoppinsRegular", fontSize: 14, color: colors.text },
   optionSelected: { fontFamily: "PoppinsSemiBold" },
 });

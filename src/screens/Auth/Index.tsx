@@ -1,4 +1,6 @@
+import type { AppColors } from "../../helpers/colors";
 import { useTranslation } from "../../i18n/messages";
+import HeroCircles from "../../components/HeroCircles";
 import { SCREEN_TOP_RADIUS } from "../../helpers/colors";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -17,8 +19,8 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
-import { apiErrorMessage, useAuth } from "../../contexts/AuthContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { CLOUD_PROFILE_MISMATCH, CLOUD_PROFILE_ALREADY_LINKED, apiErrorMessage, useAuth } from "../../contexts/AuthContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { TotpSetup } from "../../api/types";
 
 type Mode = "login" | "register";
@@ -29,11 +31,12 @@ type AuthScreenProps = {
 };
 
 const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill, colors } = useAccent();
   const navigation = useNavigation();
   const { user, login, register, confirmSetup, verifyLogin } = useAuth();
-  const otpRef = useRef<NativeInput>(null);
+  const otpRef = useRef<React.ComponentRef<typeof NativeInput>>(null);
   const [mode, setMode] = useState<Mode>("login");
   const [step, setStep] = useState<Step>("credentials");
   const [username, setUsername] = useState("");
@@ -136,7 +139,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
         }
       }
     } catch (error) {
-      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Sprawdź dane i połączenie z serwerem.")));
+      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Sprawdź dane i połączenie z serwerem."), t));
     } finally {
       setBusy(false);
     }
@@ -156,7 +159,11 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
         await verifyLogin({ challengeToken, code, password: password.trim() });
       }
     } catch (error) {
-      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nieprawidłowy kod 2FA.")));
+      const message = error instanceof Error ? error.message : "";
+      const details = message === CLOUD_PROFILE_MISMATCH || message === CLOUD_PROFILE_ALREADY_LINKED
+        ? t(message)
+        : apiErrorMessage(error, t("Nieprawidłowy kod 2FA."), t);
+      Alert.alert(t("Nie udało się"), details);
     } finally {
       setBusy(false);
     }
@@ -172,7 +179,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
         ? t("Sześć cyfr i jesteś w środku")
         : mode === "login"
           ? t("Wejdź do swoich liczb")
-          : "Nowe konto, ten sam spokój";
+          : t("Nowe konto, ten sam spokój");
 
   const deck =
     step === "setup"
@@ -187,7 +194,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
     step === "setup" || step === "verify" ? "shield-key-outline" : mode === "login" ? "key-variant" : "cloud-outline";
 
   return (
-    <View style={[styles.root, { backgroundColor: accent }]}>
+    <View style={[styles.root, { backgroundColor: accentFill }]}>
       <SafeAreaView style={styles.flex} edges={["top"]}>
         <KeyboardAvoidingView
           style={styles.flex}
@@ -199,8 +206,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
             bounces={false}
           >
             <View style={styles.hero}>
-              <View style={[styles.blob, styles.blobOne]} />
-              <View style={[styles.blob, styles.blobTwo]} />
+              <HeroCircles />
               <Pressable onPress={close} style={styles.backBtn} hitSlop={8}>
                 <MaterialCommunityIcons name="arrow-left" size={20} color="#fff" />
               </Pressable>
@@ -212,13 +218,13 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
               <Text style={styles.heroDeck}>{deck}</Text>
             </View>
 
-            <View style={[styles.sheet, { backgroundColor: "#fff8fb" }]}>
+            <View style={[styles.sheet, { backgroundColor: colors.panel }]}>
               {step === "credentials" ? (
                 <>
                   <View style={[styles.segment, { backgroundColor: surfaces.surfaceStrong }]}>
                     <Pressable
                       onPress={() => goMode("login")}
-                      style={[styles.segmentItem, mode === "login" && { backgroundColor: accent }]}
+                      style={[styles.segmentItem, mode === "login" && { backgroundColor: accentFill }]}
                     >
                       <Text style={[styles.segmentText, mode === "login" && styles.segmentTextOn]}>
                         {t("Logowanie")}
@@ -226,7 +232,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                     </Pressable>
                     <Pressable
                       onPress={() => goMode("register")}
-                      style={[styles.segmentItem, mode === "register" && { backgroundColor: accent }]}
+                      style={[styles.segmentItem, mode === "register" && { backgroundColor: accentFill }]}
                     >
                       <Text style={[styles.segmentText, mode === "register" && styles.segmentTextOn]}>
                         {t("Nowe konto")}
@@ -341,7 +347,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                       void submitCredentials();
                     }}
                     disabled={busy}
-                    style={[styles.cta, { backgroundColor: accent, opacity: busy ? 0.7 : 1 }]}
+                    style={[styles.cta, { backgroundColor: accentFill, opacity: busy ? 0.7 : 1 }]}
                   >
                     <Text style={styles.ctaText}>
                       {busy ? "Chwila…" : mode === "login" ? t("Otwórz budżet") : t("Załóż konto")}
@@ -368,7 +374,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                         style={[
                           styles.copyBtn,
                           { borderColor: accent },
-                          keyCopied && { backgroundColor: accent, borderColor: accent },
+                          keyCopied && { backgroundColor: accentFill, borderColor: accent },
                         ]}
                       >
                         <MaterialCommunityIcons
@@ -377,7 +383,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                           color={keyCopied ? "#fff" : accent}
                         />
                         <Text style={[styles.copyText, { color: keyCopied ? "#fff" : accent }]}>
-                          {keyCopied ? "Skopiowano" : "Kopiuj klucz"}
+                          {keyCopied ? t("Skopiowano") : t("Kopiuj klucz")}
                         </Text>
                       </Pressable>
                     </View>
@@ -419,7 +425,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
                   <Pressable
                     onPress={submitCode}
                     disabled={!canSubmitCode}
-                    style={[styles.cta, { backgroundColor: canSubmitCode ? accent : surfaces.border }]}
+                    style={[styles.cta, { backgroundColor: canSubmitCode ? accentFill : surfaces.border }]}
                   >
                     <Text style={styles.ctaText}>{busy ? "Sprawdzam…" : t("Potwierdź kod")}</Text>
                     <MaterialCommunityIcons name="shield-check-outline" size={20} color="#fff" />
@@ -437,7 +443,7 @@ const AuthScreen: React.FC<AuthScreenProps> = ({ onCancel }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   root: {
     flex: 1,
   },
@@ -452,23 +458,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 36,
     overflow: "hidden",
-  },
-  blob: {
-    position: "absolute",
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 999,
-  },
-  blobOne: {
-    width: 220,
-    height: 220,
-    top: -70,
-    right: -80,
-  },
-  blobTwo: {
-    width: 120,
-    height: 120,
-    bottom: 10,
-    left: -40,
   },
   backBtn: {
     width: 40,
@@ -533,7 +522,7 @@ const styles = StyleSheet.create({
   segmentText: {
     fontFamily: "MontserratSemiBold",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
   },
   segmentTextOn: {
     color: "#fff",
@@ -542,7 +531,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   input: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.input,
     marginBottom: 10,
   },
   outline: {
@@ -551,7 +540,7 @@ const styles = StyleSheet.create({
   fieldError: {
     fontFamily: "PoppinsRegular",
     fontSize: 12,
-    color: "#b42318",
+    color: colors.negative,
     marginTop: -4,
     marginBottom: 10,
   },
@@ -584,14 +573,14 @@ const styles = StyleSheet.create({
   secretLabel: {
     fontFamily: "PoppinsRegular",
     fontSize: 12,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 14,
   },
   secret: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
     letterSpacing: 2,
-    color: "#1f1220",
+    color: colors.text,
     marginTop: 4,
   },
   copyBtn: {
@@ -611,7 +600,7 @@ const styles = StyleSheet.create({
   otpLabel: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginBottom: 10,
   },
   otpRow: {
@@ -630,7 +619,7 @@ const styles = StyleSheet.create({
   otpDigit: {
     fontFamily: "MontserratSemiBold",
     fontSize: 22,
-    color: "#1f1220",
+    color: colors.text,
   },
   hiddenInput: {
     position: "absolute",

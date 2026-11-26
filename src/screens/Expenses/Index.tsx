@@ -1,9 +1,12 @@
+import type { AppColors } from "../../helpers/colors";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { transactionLabel } from "../../helpers/transactionLabel";
 import { useTranslation } from "../../i18n/messages";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useKeyboardVisible } from "../../helpers/useKeyboardVisible";
 import { CommonActions, useNavigation } from "@react-navigation/native";
 import { useBudgetGuard } from "../../components/useBudgetGuard";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -14,6 +17,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import CalendarPicker from "react-native-calendar-picker";
@@ -34,23 +38,16 @@ import OwnerPicker from "../../components/OwnerPicker";
 import ReceiptAttach from "../../components/ReceiptAttach";
 import ReceiptPreviewModal from "../../components/ReceiptPreviewModal";
 import EditEntryModal from "../../components/EditEntryModal";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { ownerLabel } from "../../helpers/owners";
 import { remainingAfterDay } from "../../helpers/wallet";
 import { totalExpenses, totalIncomings } from "./helpers/countSum";
+import { formatDayHeading, indexHistoryDays } from "./helpers/history";
+import HistoryList from "./HistoryList";
 
-const EXPENSE_COLOR = "#b42318";
-const INCOME_COLOR = "#2D6A4F";
-
-function formatDayHeading(date: Date, locale: string) {
-  const label = date.toLocaleDateString(locale, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  const titled = label.charAt(0).toUpperCase() + label.slice(1);
-  return titled;
-}
+const viewPreferenceKey = "expenseHistoryView";
+type HistoryView = "calendar" | "list";
+const emptyEntries: Transaction[] = [];
 
 type DayEntryRowProps = {
   item: Transaction;
@@ -79,15 +76,17 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
   onEdit,
   onRemove,
 }) => {
+  const { colors } = useAccent();
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { formatMoney } = useMoney();
   const itemReceipts = receipts.filter((receipt) => receipt.entryId === item.id);
   const firstReceipt = itemReceipts[0];
   const isExpense = item.type === "expense";
-  const amountColor = isExpense ? EXPENSE_COLOR : INCOME_COLOR;
+  const amountColor = isExpense ? colors.negative : colors.positive;
   const meta = [
     item.name ? t(item.category) : null,
-    isFamily ? ownerLabel(item.memberId, members) : null,
+    isFamily ? ownerLabel(item.memberId, members, t("Wspólny")) : null,
     itemReceipts.length > 1 ? t("Paragony: {count}", { count: itemReceipts.length }) : null,
   ]
     .filter(Boolean)
@@ -100,7 +99,7 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
           <Image source={{ uri: firstReceipt.uri }} style={styles.rowThumb} />
         </Pressable>
       ) : (
-        <View style={[styles.rowIcon, { backgroundColor: isExpense ? "#fdecea" : "#e8f5ee" }]}>
+        <View style={[styles.rowIcon, { backgroundColor: isExpense ? colors.negativeSurface : colors.positiveSurface }]}>
           <MaterialCommunityIcons
             name={isExpense ? "arrow-bottom-left" : "arrow-top-right"}
             size={18}
@@ -110,7 +109,7 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
       )}
       <View style={styles.rowCopy}>
         <Text style={styles.rowTitle} numberOfLines={1}>
-          {item.name || t(item.category)}
+          {transactionLabel(item, t)}
         </Text>
         {meta ? (
           <Text style={styles.rowMeta} numberOfLines={1}>
@@ -131,13 +130,14 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
         </Pressable>
       ) : null}
       {!item.loanPaymentKey ? <Pressable onPress={() => onRemove(item.id)} hitSlop={8}>
-        <MaterialCommunityIcons name="close-circle" size={22} color="#9a8a96" />
+        <MaterialCommunityIcons name="close-circle" size={22} color={colors.iconMuted} />
       </Pressable> : null}
     </View>
   );
 };
 
 const ExpensesIndexScreen: React.FC = () => {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { locale } = useLanguage();
   const { months, weekdays } = useMemo(() => {
@@ -153,92 +153,94 @@ const ExpensesIndexScreen: React.FC = () => {
   const navigation = useNavigation();
   const headerHeight = useHeaderHeight();
   const keyboardVisible = useKeyboardVisible();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors, accentFill } = useAccent();
   const { profile, members } = useProfile();
   const { confirmIfOverBudget, budgetGuardModal } = useBudgetGuard();
   const { entries, receipts, addEntry, updateEntry, removeEntry, addReceiptsToEntry, removeReceipt } = useFinance();
   const [selectedStartDate, setSelectedStartDate] = useState<Date>(new Date());
-  const [formType, setFormType] = useState<TransactionType | null>(null);
+  const [historyView, setHistoryView] = useState<HistoryView>("calendar");
+  const viewChanged = useRef(false);
+  const [form, setForm] = useState<{ type: TransactionType; date: string } | null>(null);
+  const formType = form?.type ?? null;
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");
   const [memberId, setMemberId] = useState<number | null>(null);
+  const [payerMemberId, setPayerMemberId] = useState<number | null>(null);
   const [pendingReceipts, setPendingReceipts] = useState<string[]>([]);
   const [openReceipt, setOpenReceipt] = useState<Receipt | null>(null);
   const isFamily = profile?.accountType === "family";
 
-  const selectedIso = toIsoDate(selectedStartDate);
-  const dayEntries = useMemo(
-    () => entries.filter((entry) => !entry.regular && entry.date === selectedIso),
-    [entries, selectedIso]
-  );
-
-  const expenses = useMemo(
-    () => dayEntries.filter((entry) => entry.type === "expense"),
-    [dayEntries]
-  );
-  const incomes = useMemo(
-    () => dayEntries.filter((entry) => entry.type === "income"),
-    [dayEntries]
-  );
-  const spent = totalExpenses(dayEntries);
-  const incoming = totalIncomings(dayEntries);
-  const isToday = selectedIso === toIsoDate(new Date());
-  const leftover = remainingAfterDay(profile, entries, selectedIso);
-  const leftoverLabel = t(isToday ? "Po dzisiejszym dniu zostanie" : "Po tym dniu zostanie");
-  const markedDays = useMemo(() => {
-    const days = new Set<string>();
-    for (const entry of entries) {
-      if (!entry.regular) days.add(entry.date);
-    }
-    return days;
-  }, [entries]);
+  const today = toIsoDate(new Date());
+  const calendarDate = toIsoDate(selectedStartDate);
+  const entriesByDay = useMemo(() => indexHistoryDays(entries), [entries]);
   const customDatesStyles = useCallback(
-    (date: Date) => {
-      if (!markedDays.has(toIsoDate(date))) return {};
-      return { dotColor: accent };
-    },
-    [accent, markedDays]
+    (date: Date): { dotColor?: string; containerStyle?: ViewStyle } =>
+      entriesByDay.has(toIsoDate(date)) ? { dotColor: accent } : {},
+    [accent, entriesByDay]
   );
 
-  const canSave = Boolean(formType && category) && parseAmount(amount) !== null;
+  useEffect(() => {
+    let active = true;
+    void AsyncStorage.getItem(viewPreferenceKey).then(saved => {
+      if (active && !viewChanged.current && (saved === "calendar" || saved === "list")) {
+        setHistoryView(saved);
+      }
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const changeView = (view: HistoryView) => {
+    viewChanged.current = true;
+    setHistoryView(view);
+    void AsyncStorage.setItem(viewPreferenceKey, view).catch(() => {});
+  };
+
+  const walletMemberId = formType === "expense" ? payerMemberId : memberId;
+  const canSave = Boolean(formType && category) && parseAmount(amount) !== null &&
+    (!isFamily || members.some(member => member.id === walletMemberId));
 
   const resetForm = () => {
     setName("");
     setCategory("");
     setAmount("");
     setMemberId(null);
-    setFormType(null);
+    setPayerMemberId(null);
+    setForm(null);
     setPendingReceipts([]);
   };
 
   const saveEntry = async () => {
     const parsed = parseAmount(amount);
-    if (saving || !formType || !category || parsed === null) return;
+    if (saving || !form || !canSave || parsed === null) return;
     const entryName = name.trim();
     setSaving(true);
     try {
       const ok = await confirmIfOverBudget({
         title: entryName || category,
         category,
-        date: selectedIso,
-        onReschedule: (value) => setSelectedStartDate(parsePickedDate(value)),
-        remaining: leftover,
+        date: form.date,
+        onReschedule: (value) => {
+          setForm(current => current ? { ...current, date: value } : current);
+          if (historyView === "calendar") setSelectedStartDate(parsePickedDate(value));
+        },
+        remaining: remainingAfterDay(profile, entries, form.date),
         amount: parsed,
         isExpense: formType === "expense",
       });
       if (!ok) return;
       await addEntry(
         {
-          date: selectedIso,
-          type: formType,
+          date: form.date,
+          type: form.type,
           name: entryName,
           category,
           amount: parsed,
           regular: false,
           memberId,
+          payerMemberId: isFamily && form.type === "expense" ? payerMemberId : null,
         },
         { receiptUris: formType === "expense" ? pendingReceipts : undefined }
       );
@@ -251,8 +253,110 @@ const ExpensesIndexScreen: React.FC = () => {
     }
   };
 
-  const selectFormType = (type: TransactionType) => {
-    setFormType(type);
+  const renderDay = (date: string, showHeading = false) => {
+    const dayEntries = entriesByDay.get(date) ?? emptyEntries;
+    const expenses = dayEntries.filter(entry => entry.type === "expense");
+    const incomes = dayEntries.filter(entry => entry.type === "income");
+    const spent = totalExpenses(dayEntries);
+    const incoming = totalIncomings(dayEntries);
+    const isToday = date === today;
+    const leftover = remainingAfterDay(profile, entries, date);
+    const leftoverLabel = t(isToday ? "Po dzisiejszym dniu zostanie" : "Po tym dniu zostanie");
+    const dailyBudgetLink = (
+      <Pressable accessibilityRole="button" accessibilityLabel={t("Dzienny limit i oszczędności")}
+        onPress={() => navigation.dispatch(CommonActions.navigate({ name: "User", params: { screen: "DailyBudget" } }))}
+        style={styles.dailyLink}>
+        <MaterialCommunityIcons name="piggy-bank-outline" size={25} color={accent} />
+      </Pressable>
+    );
+
+    return (
+      <>
+        <View style={styles.actions}>
+          <Pressable
+            style={[styles.actionButton, formType === "expense" && { borderColor: accent, backgroundColor: surfaces.surfaceStrong }]}
+            onPress={() => setForm({ type: "expense", date })}
+          >
+            <MaterialCommunityIcons name="minus-circle-outline" size={20} color={accent} />
+            <Text style={[styles.actionLabel, { color: accent }]}>{t("Wydatek")}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.actionButton, formType === "income" && { borderColor: accent, backgroundColor: surfaces.surfaceStrong }]}
+            onPress={() => setForm({ type: "income", date })}
+          >
+            <MaterialCommunityIcons name="plus-circle-outline" size={20} color={accent} />
+            <Text style={[styles.actionLabel, { color: accent }]}>{t("Wpływ")}</Text>
+          </Pressable>
+          {!showHeading ? dailyBudgetLink : null}
+        </View>
+
+        <View style={[styles.summaryContainer, !showHeading && styles.accordionSummary]}>
+          {showHeading ? (
+            <View style={styles.dayHeadingRow}>
+              <Text style={styles.dayHeading}>{isToday ? `${t("Dzisiaj")} · ` : ""}{formatDayHeading(parsePickedDate(date), locale)}</Text>
+              {dailyBudgetLink}
+            </View>
+          ) : null}
+
+          <View style={styles.totals}>
+            <View style={[styles.totalCard, { backgroundColor: colors.negativeSurface, borderColor: colors.negativeBorder }]}>
+              <Text style={styles.totalLabel}>{t("Wydatki")}</Text>
+              <Text style={[styles.totalValue, { color: colors.negative }]}>{formatMoney(spent)}</Text>
+            </View>
+            <View style={[styles.totalCard, { backgroundColor: colors.positiveSurface, borderColor: colors.positiveBorder }]}>
+              <Text style={styles.totalLabel}>{t("Wpływy")}</Text>
+              <Text style={[styles.totalValue, { color: colors.positive }]}>{formatMoney(incoming)}</Text>
+            </View>
+          </View>
+
+          {leftover == null ? (
+            <Text style={styles.summaryLine}>{t("Stan konta ustawisz w Profilu")}</Text>
+          ) : (
+            <View style={[styles.totalCard, { flex: 0, backgroundColor: leftover < 0 ? colors.negativeSurface : surfaces.surface, borderColor: leftover < 0 ? colors.negativeBorder : surfaces.border }]}>
+              <Text style={styles.totalLabel}>{leftoverLabel}</Text>
+              <Text style={[styles.totalValue, { color: leftover < 0 ? colors.negative : accent }]}>{formatMoney(leftover)}</Text>
+            </View>
+          )}
+
+          {dayEntries.length === 0 ? (
+            <Text style={styles.empty}>{t("Brak wydatków i wpływów w tym dniu")}</Text>
+          ) : (
+            ([
+              { label: "Wydatki", items: expenses, color: colors.negative },
+              { label: "Wpływy", items: incomes, color: colors.positive },
+            ] as const).map(({ label, items, color }) => items.length > 0 && (
+              <View key={label} style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <Text style={styles.sectionTitle}>{t(label)}</Text>
+                  <Text style={[styles.sectionCount, { color }]}>{items.length}</Text>
+                </View>
+                <View style={styles.list}>
+                  {items.map(item => (
+                    <DayEntryRow
+                      key={item.id}
+                      item={item}
+                      receipts={receipts}
+                      accent={accent}
+                      surface={surfaces.surface}
+                      border={surfaces.border}
+                      isFamily={isFamily}
+                      members={members}
+                      onOpenReceipt={setOpenReceipt}
+                      onAddReceipt={async entry => {
+                        const uri = await pickReceiptImage();
+                        if (uri) await addReceiptsToEntry(entry, [uri]);
+                      }}
+                      onEdit={setEditing}
+                      onRemove={removeEntry}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+      </>
+    );
   };
 
   return (
@@ -263,139 +367,50 @@ const ExpensesIndexScreen: React.FC = () => {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
     >
-      <CalendarPicker
-        key={accent}
-        startFromMonday={true}
-        selectedDayColor={surfaces.selectedDay}
-        selectedDayTextColor={surfaces.selectedDayText}
-        todayBackgroundColor={surfaces.today}
-        months={months}
-        weekdays={weekdays}
-        selectMonthTitle={months[selectedStartDate.getMonth()] + " " + selectedStartDate.getFullYear()}
-        previousTitle={"←"}
-        nextTitle={"→"}
-        selectedStartDate={selectedStartDate}
-        onDateChange={(date) => {
-          if (date) setSelectedStartDate(parsePickedDate(date));
-        }}
-        customDatesStyles={customDatesStyles}
-        nextTitleStyle={{ fontSize: 20 }}
-        previousTitleStyle={{ fontSize: 20 }}
-        monthTitleStyle={{ fontSize: 18 }}
-        yearTitleStyle={{ fontSize: 18 }}
-        selectedDayTextStyle={{ fontSize: 14 }}
-        textStyle={{ fontSize: 14 }}
-      />
-
-      <View style={styles.actions}>
-        <Pressable
-          style={[styles.actionButton, formType === "expense" && { borderColor: accent, backgroundColor: surfaces.surfaceStrong }]}
-          onPress={() => selectFormType("expense")}
-        >
-          <MaterialCommunityIcons name="minus-circle-outline" size={20} color={accent} />
-          <Text style={[styles.actionLabel, { color: accent }]}>{t("Wydatek")}</Text>
-        </Pressable>
-        <Pressable
-          style={[styles.actionButton, formType === "income" && { borderColor: accent, backgroundColor: surfaces.surfaceStrong }]}
-          onPress={() => selectFormType("income")}
-        >
-          <MaterialCommunityIcons name="plus-circle-outline" size={20} color={accent} />
-          <Text style={[styles.actionLabel, { color: accent }]}>{t("Wpływ")}</Text>
-        </Pressable>
+      <View style={[styles.viewPicker, { backgroundColor: surfaces.surface }]} accessibilityRole="tablist">
+        {([["calendar", "calendar-month-outline", "Kalendarz"], ["list", "format-list-bulleted", "Lista"]] as const)
+          .map(([view, icon, label]) => {
+            const selected = historyView === view;
+            return (
+              <Pressable key={view} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => changeView(view)}
+                style={[styles.viewTab, selected && { backgroundColor: accentFill }]}>
+                <MaterialCommunityIcons name={icon} size={20} color={selected ? "#fff" : accent} />
+                <Text style={[styles.viewLabel, { color: selected ? "#fff" : accent }]}>{t(label)}</Text>
+              </Pressable>
+            );
+          })}
       </View>
-
-      <View style={styles.summaryContainer}>
-        <View style={styles.dayHeadingRow}><Text style={styles.dayHeading}>{isToday ? `${t("Dzisiaj")} · ` : ""}{formatDayHeading(selectedStartDate, locale)}</Text><Pressable accessibilityRole="button" accessibilityLabel={t("Dzienny limit i oszczędności")} onPress={() => navigation.dispatch(CommonActions.navigate({ name: "User", params: { screen: "DailyBudget" } }))} style={styles.dailyLink}><MaterialCommunityIcons name="piggy-bank-outline" size={25} color="#111" /></Pressable></View>
-
-        <View style={styles.totals}>
-          <View style={[styles.totalCard, { backgroundColor: "#fdecea", borderColor: "#f4c7c3" }]}>
-            <Text style={styles.totalLabel}>{t("Wydatki")}</Text>
-            <Text style={[styles.totalValue, { color: EXPENSE_COLOR }]}>{formatMoney(spent)}</Text>
-          </View>
-          <View style={[styles.totalCard, { backgroundColor: "#e8f5ee", borderColor: "#bfe0cc" }]}>
-            <Text style={styles.totalLabel}>{t("Wpływy")}</Text>
-            <Text style={[styles.totalValue, { color: INCOME_COLOR }]}>{formatMoney(incoming)}</Text>
-          </View>
-        </View>
-
-
-        {leftover == null ? (
-          <Text style={styles.summaryLine}>{t("Stan konta ustawisz w Profilu")}</Text>
-        ) : (
-          <View style={[styles.totalCard, { flex: 0, backgroundColor: leftover < 0 ? "#fdecea" : surfaces.surface, borderColor: leftover < 0 ? "#f4c7c3" : surfaces.border }]}>
-            <Text style={styles.totalLabel}>{leftoverLabel}</Text>
-            <Text style={[styles.totalValue, { color: leftover < 0 ? EXPENSE_COLOR : accent }]}>{formatMoney(leftover)}</Text>
-          </View>
-        )}
-
-        {dayEntries.length === 0 ? (
-          <Text style={styles.empty}>{t("Brak wydatków i wpływów w tym dniu")}</Text>
-        ) : (
-          <>
-            {expenses.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHead}>
-                  <Text style={styles.sectionTitle}>{t("Wydatki")}</Text>
-                  <Text style={[styles.sectionCount, { color: EXPENSE_COLOR }]}>
-                    {expenses.length}
-                  </Text>
-                </View>
-                <View style={styles.list}>
-                  {expenses.map((item) => (
-                    <DayEntryRow
-                      key={item.id}
-                      item={item}
-                      receipts={receipts}
-                      accent={accent}
-                      surface={surfaces.surface}
-                      border={surfaces.border}
-                      isFamily={isFamily}
-                      members={members}
-                      onOpenReceipt={setOpenReceipt}
-                      onAddReceipt={(entry) => {
-                        void (async () => {
-                          const uri = await pickReceiptImage();
-                          if (uri) await addReceiptsToEntry(entry, [uri]);
-                        })();
-                      }}
-                      onEdit={setEditing}
-                      onRemove={removeEntry}
-                    />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-            {incomes.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHead}>
-                  <Text style={styles.sectionTitle}>{t("Wpływy")}</Text>
-                  <Text style={[styles.sectionCount, { color: INCOME_COLOR }]}>
-                    {incomes.length}
-                  </Text>
-                </View>
-                <View style={styles.list}>
-                  {incomes.map((item) => (
-                    <DayEntryRow
-                      key={item.id}
-                      item={item}
-                      receipts={receipts}
-                      accent={accent}
-                      surface={surfaces.surface}
-                      border={surfaces.border}
-                      isFamily={isFamily}
-                      members={members}
-                      onOpenReceipt={setOpenReceipt}
-                      onAddReceipt={() => undefined}
-                      onEdit={setEditing}
-                      onRemove={removeEntry}
-                    />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-          </>
-        )}
-      </View>
+      {historyView === "calendar" ? (
+        <>
+          <CalendarPicker
+            key={accent}
+            startFromMonday={true}
+            selectedDayColor={surfaces.selectedDay}
+            selectedDayTextColor={surfaces.selectedDayText}
+            todayBackgroundColor={surfaces.today}
+            months={months}
+            weekdays={weekdays}
+            selectMonthTitle={months[selectedStartDate.getMonth()] + " " + selectedStartDate.getFullYear()}
+            previousTitle={"←"}
+            nextTitle={"→"}
+            initialDate={selectedStartDate}
+            selectedStartDate={selectedStartDate}
+            onDateChange={(date) => {
+              if (date) setSelectedStartDate(parsePickedDate(date));
+            }}
+            customDatesStyles={customDatesStyles}
+            nextTitleStyle={{ fontSize: 20 }}
+            previousTitleStyle={{ fontSize: 20 }}
+            monthTitleStyle={{ fontSize: 18 }}
+            yearTitleStyle={{ fontSize: 18 }}
+            selectedDayTextStyle={{ fontSize: 14 }}
+            textStyle={{ fontSize: 14, color: colors.text }}
+          />
+          {renderDay(calendarDate, true)}
+        </>
+      ) : (
+        <HistoryList days={entriesByDay} today={today} renderDay={renderDay} />
+      )}
     </ScrollView>
     <Modal visible={formType !== null} transparent animationType="fade" statusBarTranslucent onRequestClose={() => { if (!saving) resetForm(); }}>
       <SafeAreaView style={styles.formOverlay}>
@@ -408,9 +423,19 @@ const ExpensesIndexScreen: React.FC = () => {
                 </Text>
                 <IconButton icon="close" size={25} accessibilityLabel={t("Zamknij")} disabled={saving} onPress={resetForm} />
               </View>
+              {form ? (
+                <Text style={styles.formDate}>
+                  {parsePickedDate(form.date).toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" })}
+                </Text>
+              ) : null}
               <ScrollView style={styles.formScroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
                 {isFamily ? (
-                  <OwnerPicker members={members} value={memberId} onChange={setMemberId} />
+                  <>
+                    <OwnerPicker members={members} value={memberId} onChange={setMemberId} purpose={formType === "income" ? "income" : "owner"} />
+                    {formType === "expense" ? (
+                      <OwnerPicker members={members} value={payerMemberId} onChange={setPayerMemberId} purpose="payer" />
+                    ) : null}
+                  </>
                 ) : null}
                 <TextInput
                   mode="outlined"
@@ -420,7 +445,7 @@ const ExpensesIndexScreen: React.FC = () => {
                   onChangeText={setAmount}
                   keyboardType="decimal-pad"
                   style={styles.input}
-                  outlineColor="#d7c8d3"
+                  outlineColor={colors.outline}
                   activeOutlineColor={accent}
                 />
                 {formType === "expense" ? (
@@ -450,7 +475,7 @@ const ExpensesIndexScreen: React.FC = () => {
                   onPress={saveEntry}
                   disabled={!canSave || saving}
                   loading={saving}
-                  buttonColor={accent}
+                  buttonColor={accentFill}
                   textColor="#fff"
                   style={styles.formButton}
                   contentStyle={styles.formButtonContent}
@@ -495,18 +520,23 @@ const ExpensesIndexScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   dayHeadingRow: { flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
   dailyLink: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  flex: { flex: 1, backgroundColor: "#fff" },
+  flex: { flex: 1, backgroundColor: colors.background },
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 15,
     paddingBottom: 120,
   },
+  viewPicker: { flexDirection: "row", gap: 6, borderRadius: 14, padding: 4, marginBottom: 12 },
+  viewTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 40, borderRadius: 10 },
+  viewLabel: { fontFamily: "MontserratSemiBold", fontSize: 14 },
+  accordionSummary: { paddingVertical: 0, paddingTop: 12 },
+  formDate: { marginHorizontal: 18, marginBottom: 10, color: colors.muted, fontFamily: "PoppinsRegular" },
   actions: {
     flexDirection: "row",
     gap: 10,
@@ -519,18 +549,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     borderWidth: 1.5,
-    borderColor: "#eadfe6",
+    borderColor: colors.divider,
     borderRadius: 14,
     paddingVertical: 12,
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
   },
   actionLabel: {
     fontFamily: "MontserratSemiBold",
     fontSize: 15,
   },
-  formOverlay: { flex: 1, backgroundColor: "rgba(26,12,31,0.58)" },
+  formOverlay: { flex: 1, backgroundColor: colors.overlay },
   formCenter: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 14, paddingVertical: 12 },
-  formDialog: { width: "100%", maxWidth: 500, maxHeight: "100%", backgroundColor: "#fff", borderRadius: 26, elevation: 16, shadowColor: "#1c1024", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.24, shadowRadius: 30 },
+  formDialog: { width: "100%", maxWidth: 500, maxHeight: "100%", backgroundColor: colors.panel, borderRadius: 26, elevation: 16, shadowColor: "#1c1024", shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.24, shadowRadius: 30 },
   formHeader: { flexDirection: "row", alignItems: "center", paddingLeft: 18, paddingRight: 4, paddingTop: 4 },
   formScroll: { flexGrow: 0, flexShrink: 1 },
   form: { paddingHorizontal: 18, paddingBottom: 14 },
@@ -541,10 +571,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "MontserratSemiBold",
     fontSize: 23,
-    color: "#1f1220",
+    color: colors.text,
   },
   input: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.input,
     marginBottom: 10,
   },
   summaryContainer: {
@@ -554,7 +584,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: "MontserratSemiBold",
     fontSize: 18,
-    color: "#1f1220",
+    color: colors.text,
   },
   totals: {
     flexDirection: "row",
@@ -571,7 +601,7 @@ const styles = StyleSheet.create({
   totalLabel: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginBottom: 2,
   },
   totalValue: {
@@ -581,15 +611,15 @@ const styles = StyleSheet.create({
   summaryLine: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
     marginBottom: 4,
   },
   summaryWarn: {
-    color: EXPENSE_COLOR,
+    color: colors.negative,
   },
   empty: {
     fontFamily: "PoppinsRegular",
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 16,
   },
   section: {
@@ -604,7 +634,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   sectionCount: {
     fontFamily: "MontserratSemiBold",
@@ -618,16 +648,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     borderWidth: 1,
-    borderColor: "#eadfe6",
+    borderColor: colors.divider,
     borderRadius: 14,
     padding: 12,
-    backgroundColor: "#fdf8fb",
+    backgroundColor: colors.neutralSurface,
   },
   rowThumb: {
     width: 44,
     height: 44,
     borderRadius: 10,
-    backgroundColor: "#eadfe6",
+    backgroundColor: colors.divider,
   },
   rowIcon: {
     width: 44,
@@ -643,12 +673,12 @@ const styles = StyleSheet.create({
   rowTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   rowMeta: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
   rowAmount: {

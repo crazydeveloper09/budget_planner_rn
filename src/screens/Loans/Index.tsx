@@ -1,5 +1,8 @@
+import OwnerPicker from "../../components/OwnerPicker";
+import { currentWallet } from "../../helpers/wallet";
+import type { AppColors } from "../../helpers/colors";
 import { useLanguage } from "../../i18n/language";
-import { useTranslation } from "../../i18n/messages";
+import { hasTranslation, useTranslation } from "../../i18n/messages";
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Button, IconButton, ProgressBar, Text, TextInput } from "react-native-paper";
@@ -10,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFinance } from "../../contexts/FinanceContext";
 import { useProfile } from "../../contexts/ProfileContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { newLoanId } from "../../db/loans";
 import { Loan } from "../../db/loanTypes";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
@@ -38,13 +41,15 @@ function loanIconName(loan: Loan): IconName {
 }
 
 function LoanIcon({ name, filled = false }: { name: IconName; filled?: boolean }) {
-  const { accent, surfaces } = useAccent();
-  return <View style={[styles.iconTile, { backgroundColor: filled ? accent : surfaces.surfaceStrong }]}>
+  const styles = useThemeStyles(createStyles);
+  const { accent, surfaces, accentFill } = useAccent();
+  return <View style={[styles.iconTile, { backgroundColor: filled ? accentFill : surfaces.surfaceStrong }]}>
     <MaterialCommunityIcons name={name} size={28} color={filled ? "#fff" : accent} />
   </View>;
 }
 
 function Progress({ total, remaining }: { total: number; remaining: number }) {
+  const styles = useThemeStyles(createStyles);
   const { accent, surfaces } = useAccent();
   const progress = total ? Math.max(0, Math.min(1, 1 - remaining / total)) : 0;
   return <View style={styles.inline}>
@@ -54,6 +59,7 @@ function Progress({ total, remaining }: { total: number; remaining: number }) {
 }
 
 function AmountSplit({ total, remaining }: { total: number; remaining: number }) {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { formatMoney } = useMoney();
   return <View style={styles.split}>
@@ -63,6 +69,7 @@ function AmountSplit({ total, remaining }: { total: number; remaining: number })
 }
 
 function LoanPage({ children, tabs = false }: { children: React.ReactNode; tabs?: boolean }) {
+  const styles = useThemeStyles(createStyles);
   return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={80}>
     <ScrollView style={styles.sheet} contentContainerStyle={[styles.content, tabs && styles.tabContent]} keyboardShouldPersistTaps="handled">
       {children}
@@ -80,22 +87,24 @@ function dayLabel(date: string, locale: string) {
 }
 
 function Field({ label, value, onChange, text = false }: { label: string; value: string; onChange: (value: string) => void; text?: boolean }) {
+  const styles = useThemeStyles(createStyles);
   const { accent, surfaces } = useAccent();
   return <TextInput mode="outlined" label={label} value={value} onChangeText={onChange} keyboardType={text ? "default" : "decimal-pad"}
     outlineColor={surfaces.border} activeOutlineColor={accent} style={styles.field} outlineStyle={styles.fieldOutline} />;
 }
 
 function DateField({ label, date, onChange, maximumDate }: { label: string; date: string; onChange: (date: string) => void; maximumDate?: Date }) {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const [open, setOpen] = useState(false);
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, isDark } = useAccent();
   return (
     <>
       <Button mode="outlined" icon="calendar" textColor={accent} style={[styles.fieldOutline, { borderColor: surfaces.border }]} onPress={() => setOpen(true)}>
         {label} · {dayLabel(date, locale)}
       </Button>
-      <DateTimePickerModal mode="date" isVisible={open} date={parsePickedDate(date)} maximumDate={maximumDate}
+      <DateTimePickerModal themeVariant={isDark ? "dark" : "light"} mode="date" isVisible={open} date={parsePickedDate(date)} maximumDate={maximumDate}
         onCancel={() => setOpen(false)} onConfirm={(picked) => { setOpen(false); onChange(toIsoDate(picked)); }}
         locale={locale} confirmTextIOS={t("Wybierz")} cancelTextIOS={t("Anuluj")} />
     </>
@@ -105,14 +114,15 @@ function DateField({ label, date, onChange, maximumDate }: { label: string; date
 function LoanChoices({ value, onValueChange, buttons }: {
   value: string; onValueChange: (value: string) => void; buttons: { value: string; label: string }[];
 }) {
-  const { accent, surfaces } = useAccent();
+  const styles = useThemeStyles(createStyles);
+  const { accent, surfaces, colors } = useAccent();
   return <View style={styles.choiceRow}>
     {buttons.map((button) => {
       const checked = value === button.value;
       return <Pressable key={button.value} accessibilityRole="radio" accessibilityState={{ checked }}
         onPress={() => onValueChange(button.value)}
-        style={[styles.radioChoice, { borderColor: checked ? accent : surfaces.border, backgroundColor: checked ? surfaces.surface : "#fff" }]}>
-        <MaterialCommunityIcons name={checked ? "check-circle" : "checkbox-blank-circle-outline"} size={19} color={checked ? accent : "#8d7f91"} />
+        style={[styles.radioChoice, { borderColor: checked ? accent : surfaces.border, backgroundColor: checked ? surfaces.surface : colors.background }]}>
+        <MaterialCommunityIcons name={checked ? "check-circle" : "checkbox-blank-circle-outline"} size={19} color={checked ? accent : colors.iconMuted} />
         <Text style={[styles.cardTitle, styles.grow, checked && { color: accent }]}>{button.label}</Text>
       </Pressable>;
     })}
@@ -120,12 +130,13 @@ function LoanChoices({ value, onValueChange, buttons }: {
 }
 
 function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>; existing?: Loan }) {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { currency, formatMoney } = useMoney();
   const nameOnly = Boolean(existing && (existing.payments.length || existing.skipped.length));
   const calculator = !onSave;
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill } = useAccent();
   const { entries, loans } = useFinance();
   const { profile } = useProfile();
   const [kind, setKind] = useState<Loan["kind"]>(existing?.kind ?? "credit");
@@ -208,12 +219,12 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
     const today = toIsoDate(new Date());
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e9 || !Number.isFinite(buffer) || firstDue <= today ||
         (targetInstallment.trim() && (!Number.isFinite(target) || target <= 0))) {
-      Alert.alert(t("Uzupełnij dane"), `Podaj kwotę pożyczki, rezerwę i przyszły termin pierwszej raty.`);
+      Alert.alert(t("Uzupełnij dane"), t("Podaj kwotę pożyczki, rezerwę i przyszły termin pierwszej raty."));
       return;
     }
     const maximum = suggestInstallment(profile, entries, loans, firstDue, buffer, true, today);
     if (maximum === null) {
-      Alert.alert("Brak stanu konta", "Ustaw stan konta w profilu, aby obliczyć ratę.");
+      Alert.alert(t("Brak stanu konta"), t("Ustaw stan konta w profilu, aby obliczyć ratę."));
       return;
     }
     setResult({ key: resultKey, options: [
@@ -230,7 +241,7 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
     try {
       await onSave({ ...value, category: category || undefined, name: name.trim(), id: existing?.id ?? newLoanId() });
     } catch (error) {
-      Alert.alert("Nie udało się zapisać zobowiązania", error instanceof Error ? error.message : "Spróbuj ponownie.");
+      Alert.alert(t("Nie udało się zapisać zobowiązania"), error instanceof Error && hasTranslation(error.message) ? t(error.message) : t("Spróbuj ponownie."));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -241,20 +252,20 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
   if (nameOnly) return <>
     <Field label={t("Nazwa zobowiązania")} value={name} onChange={setName} text />
     {categoryPicker}
-    <Text style={styles.label}>To zobowiązanie ma już rozliczone raty. Oprocentowanie i kwoty przyszłych rat kredytu zmienisz w harmonogramie.</Text>
-    <Button mode="contained" buttonColor={accent} disabled={!name.trim() || saving} loading={saving} onPress={() => void save()}>{t("Zapisz zmiany")}</Button>
+    <Text style={styles.label}>{t("To zobowiązanie ma już rozliczone raty. Oprocentowanie i kwoty przyszłych rat kredytu zmienisz w harmonogramie.")}</Text>
+    <Button mode="contained" buttonColor={accentFill} textColor="#fff" disabled={!name.trim() || saving} loading={saving} onPress={() => void save()}>{t("Zapisz zmiany")}</Button>
   </>;
 
   return (
     <>
       <View style={styles.choiceRow}>
         {([
-          ["credit", "percent-outline", "Kredyt", "z oprocentowaniem"],
-          ["private", "account-group-outline", "Pożyczka / rata", "bez oprocentowania"],
+          ["credit", "percent-outline", t("Kredyt"), t("z oprocentowaniem")],
+          ["private", "account-group-outline", t("Pożyczka / rata"), t("bez oprocentowania")],
         ] as const).map(([value, icon, title, subtitle]) => {
           const active = value === kind;
           return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: active }}
-            style={[styles.kindChoice, { backgroundColor: active ? accent : surfaces.surface }]}
+            style={[styles.kindChoice, { backgroundColor: active ? accentFill : surfaces.surface }]}
             onPress={() => { setKind(value); setInstallment(""); }}>
             <MaterialCommunityIcons name={icon} color={active ? "#fff" : accent} size={26} />
             <Text style={[styles.cardTitle, active && styles.white]}>{title}</Text>
@@ -266,41 +277,41 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
         setCreditMode(value);
         setPrincipal("");
         setInstallment("");
-      }} buttons={[{ value: "terms", label: "Warunki kredytu" }, { value: "contract", label: "Kwoty z umowy" }]} /> : null}
+      }} buttons={[{ value: "terms", label: t("Warunki kredytu") }, { value: "contract", label: t("Kwoty z umowy") }]} /> : null}
       {!calculator ? <>
         <Field label={t("Nazwa zobowiązania")} value={name} onChange={setName} text />
         {categoryPicker}
       </> : null}
-      <Field label={contractTotalOnly ? `Całkowita kwota pozostała do spłaty (${currency})` : `Otrzymana kwota (${currency})`} value={principal} onChange={setPrincipal} />
-      {!calculator || credit ? <DateField label={contractTotalOnly ? "Data stanu zadłużenia" : "Wypłata środków"} date={disbursedOn} onChange={setDisbursedOn} /> : null}
+      <Field label={contractTotalOnly ? `${t("Całkowita kwota pozostała do spłaty")} (${currency})` : `${t("Otrzymana kwota")} (${currency})`} value={principal} onChange={setPrincipal} />
+      {!calculator || credit ? <DateField label={contractTotalOnly ? t("Data stanu zadłużenia") : t("Wypłata środków")} date={disbursedOn} onChange={setDisbursedOn} /> : null}
       <DateField label={t("Pierwsza rata")} date={firstDue} onChange={setFirstDue} />
       {!credit && !calculator ? <>
         <Text style={styles.cardTitle}>{t("Sposób spłaty")}</Text>
         <LoanChoices value={repayment} onValueChange={setRepayment} buttons={[
-          { value: "fixed", label: "Stała rata" }, { value: "date", label: "Do konkretnej daty" },
+          { value: "fixed", label: t("Stała rata") }, { value: "date", label: t("Do konkretnej daty") },
         ]} />
         {byDate ? <DateField label={t("Spłata do")} date={targetDate} onChange={setTargetDate} /> : null}
       </> : null}
       {credit && !contractTotalOnly && !installment.trim() ? <Field label={t("Okres spłaty (miesiące)")} value={months} onChange={setMonths} /> : null}
       {hasCreditTerms ? <Field label={t("Oprocentowanie nominalne (%)")} value={annualRate} onChange={setAnnualRate} /> : null}
-      {!byDate && (credit || !calculator) ? <Field label={!credit ? `Miesięczna rata (${currency})` : contractTotalOnly ? `Rata z umowy (${currency})` : `Rata z umowy (${currency}, opcjonalnie)`} value={installment} onChange={setInstallment} /> : null}
+      {!byDate && (credit || !calculator) ? <Field label={!credit ? `${t("Miesięczna rata")} (${currency})` : contractTotalOnly ? `${t("Rata z umowy")} (${currency})` : t("{label} ({currency}, opcjonalnie)", { label: t("Rata z umowy"), currency })} value={installment} onChange={setInstallment} /> : null}
       {hasCreditTerms ? (
         <>
           <Button mode="text" icon={feesOpen ? "chevron-up" : "chevron-down"} textColor={accent} onPress={() => setFeesOpen(!feesOpen)}>{t("Prowizje i ubezpieczenie")}</Button>
           {feesOpen ? <>
-            <Field label={`Prowizja doliczona do kapitału (${currency})`} value={financedFee} onChange={setFinancedFee} />
-            <Field label={`Koszty zapłacone przy wypłacie (${currency})`} value={upfrontFee} onChange={setUpfrontFee} />
-            <Field label={`Ubezpieczenie i opłaty miesięczne (${currency})`} value={monthlyFee} onChange={setMonthlyFee} />
+            <Field label={`${t("Prowizja doliczona do kapitału")} (${currency})`} value={financedFee} onChange={setFinancedFee} />
+            <Field label={`${t("Koszty zapłacone przy wypłacie")} (${currency})`} value={upfrontFee} onChange={setUpfrontFee} />
+            <Field label={`${t("Ubezpieczenie i opłaty miesięczne")} (${currency})`} value={monthlyFee} onChange={setMonthlyFee} />
           </> : null}
         </>
       ) : null}
       {calculator ? (
         <View style={[styles.card, { backgroundColor: surfaces.surface }]}>
-          <Field label={`Rezerwa bezpieczeństwa (${currency})`} value={reserve} onChange={setReserve} />
+          <Field label={`${t("Rezerwa bezpieczeństwa")} (${currency})`} value={reserve} onChange={setReserve} />
           {!credit ? <Field label={t("Rata do sprawdzenia (opcjonalnie)")} value={targetInstallment} onChange={setTargetInstallment} /> : null}
         </View>
       ) : null}
-      {calculator ? <Button mode="contained" icon="calculator" buttonColor={accent}
+      {calculator ? <Button mode="contained" icon="calculator" buttonColor={accentFill} textColor="#fff"
         style={styles.primaryButton} contentStyle={styles.primaryContent}
         disabled={!Number.isFinite(buffer) || (credit && !draft)} onPress={calculate}>{t("Oblicz ratę")}</Button> : null}
       {calculator && !credit && visibleResult ? (
@@ -309,12 +320,12 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
             const duration = payment > 0 ? Math.ceil(roundMoney(amount) * 100 / Math.round(payment * 100)) : 0;
             return <View key={index} style={[styles.resultCard, { backgroundColor: index === 0 ? surfaces.surface : surfaces.surfaceStrong }]}>
               <MaterialCommunityIcons name={index === 0 ? "shield-outline" : "timer-outline"} size={23} color={accent} />
-              <Text style={styles.cardTitle}>{index === 0 ? "Większa rezerwa" : "Szybsza spłata"}</Text>
+              <Text style={styles.cardTitle}>{index === 0 ? t("Większa rezerwa") : t("Szybsza spłata")}</Text>
               <Text style={[styles.cardTitle, { color: accent }]}>{formatMoney(payment)}{" "}{t("/ mies.")}</Text>
-              <Text style={styles.label}>{duration > 0 ? `${duration} mies. · do ${dayLabel(dueDate(firstDue, duration - 1), locale)}` : "Brak miejsca w budżecie na dodatkową ratę."}</Text>
+              <Text style={styles.label}>{duration > 0 ? t("{count} mies. · do {date}", { count: duration, date: dayLabel(dueDate(firstDue, duration - 1), locale) }) : t("Brak miejsca w budżecie na dodatkową ratę.")}</Text>
               {optionAssessments[index] ? <Text style={styles.label}>{optionAssessments[index]!.gap > 0
-                ? `Do rezerwy zabraknie ${formatMoney(optionAssessments[index]!.gap)}`
-                : "Mieści się w prognozie"}</Text> : null}
+                ? t("Do rezerwy zabraknie {amount}", { amount: formatMoney(optionAssessments[index]!.gap) })
+                : t("Mieści się w prognozie")}</Text> : null}
             </View>;
           })}
         </View>
@@ -323,40 +334,40 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
         <View style={[styles.hint, { backgroundColor: surfaces.surface }]}>
           <LoanIcon name="calendar-check-outline" />
           <View style={[styles.grow, styles.loanCopy]}>
-            <Text style={[styles.cardTitle, { color: accent }]}>{credit ? t("Pierwsza rata") : "Szacowany czas spłaty"}</Text>
-            <Text style={[styles.title, { color: accent }]}>{credit ? formatMoney(rows[0].amount) : `${rows.length} mies.`}</Text>
-            <Text style={styles.label}>{credit ? `Łącznie ${formatMoney(total)} · ${rows.length} rat` : `Miesięczna rata ${formatMoney(rows[0].amount)}`}</Text>
+            <Text style={[styles.cardTitle, { color: accent }]}>{credit ? t("Pierwsza rata") : t("Szacowany czas spłaty")}</Text>
+            <Text style={[styles.title, { color: accent }]}>{credit ? formatMoney(rows[0].amount) : t("{count} mies.", { count: rows.length })}</Text>
+            <Text style={styles.label}>{credit ? t("Łącznie {amount} · liczba rat: {count}", { amount: formatMoney(total), count: rows.length }) : `${t("Miesięczna rata")}: ${formatMoney(rows[0].amount)}`}</Text>
             <Text style={styles.label}>{t("Koniec spłaty")}{" "}{dayLabel(rows[rows.length - 1].date, locale)}</Text>
-            {hasCreditTerms ? <Text style={styles.label}>Szacunkowe RRSO {apr === null ? "—" : apr.toLocaleString(locale, { maximumFractionDigits: 2 }) + "%"}</Text> : null}
+            {hasCreditTerms ? <Text style={styles.label}>{t("Szacunkowe RRSO {rate}", { rate: apr === null ? "—" : new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(apr / 100) })}</Text> : null}
           </View>
         </View>
-      ) : draft && !payable && (!calculator || visibleResult) ? <Text style={styles.label}>Podana rata nie spłaca zobowiązania w ciągu 600 miesięcy.</Text> : null}
+      ) : draft && !payable && (!calculator || visibleResult) ? <Text style={styles.label}>{t("Podana rata nie spłaca zobowiązania w ciągu 600 miesięcy.")}</Text> : null}
       {visibleResult && (!credit || payable) ? (
         <View style={[styles.card, { backgroundColor: surfaces.surface }]}>
-          <Text style={styles.title}>{credit ? "Czy budżet udźwignie ratę?" : `Ocena raty ${formatMoney(assessedPayment)}`}</Text>
-          {!credit && !target && !visibleResult.options[1] ? <Text style={styles.label}>Rata przy spłacie pożyczki w 12 miesięcy.</Text> : null}
+          <Text style={styles.title}>{credit ? t("Czy budżet udźwignie ratę?") : t("Ocena raty {amount}", { amount: formatMoney(assessedPayment) })}</Text>
+          {!credit && !target && !visibleResult.options[1] ? <Text style={styles.label}>{t("Rata przy spłacie pożyczki w 12 miesięcy.")}</Text> : null}
           {assessment ? <>
-            <Text style={styles.cardTitle}>{assessment.gap > 0 ? "Rata przekracza możliwości budżetu w prognozie" : "Rata mieści się w prognozie budżetu"}</Text>
-            <Text style={styles.label}>Najniższe saldo {formatMoney(assessment.minimum)} · rezerwa {formatMoney(buffer)}</Text>
-            {assessment.firstShortfall ? <Text style={styles.label}>Pierwszy spadek poniżej rezerwy {dayLabel(assessment.firstShortfall, locale)}. Największy niedobór {formatMoney(assessment.gap)}.</Text> : null}
+            <Text style={styles.cardTitle}>{assessment.gap > 0 ? t("Rata przekracza możliwości budżetu w prognozie") : t("Rata mieści się w prognozie budżetu")}</Text>
+            <Text style={styles.label}>{t("Najniższe saldo {amount} · rezerwa {reserve}", { amount: formatMoney(assessment.minimum), reserve: formatMoney(buffer) })}</Text>
+            {assessment.firstShortfall ? <Text style={styles.label}>{t("Pierwszy spadek poniżej rezerwy: {date}. Największy niedobór: {amount}.", { date: dayLabel(assessment.firstShortfall, locale), amount: formatMoney(assessment.gap) })}</Text> : null}
             {assessment.gap > 0 && assessment.suggestions.length > 0 ? <>
-              <Text style={styles.cardTitle}>Gdzie sprawdzić wydatki</Text>
+              <Text style={styles.cardTitle}>{t("Gdzie sprawdzić wydatki")}</Text>
               {assessment.suggestions.map((item) => (
-                <Text key={item.category} style={styles.label}>{t(item.category)} · średnio {formatMoney(item.amount)} / mies. · 20% mniej to {formatMoney(item.reduction)}{" "}{t("/ mies.")}</Text>
+                <Text key={item.category} style={styles.label}>{t("{category} · średnio {amount} / mies. · 20% mniej to {reduction} / mies.", { category: t(item.category), amount: formatMoney(item.amount), reduction: formatMoney(item.reduction) })}</Text>
               ))}
               <Text style={styles.label}>{assessment.gapWithCuts > 0
-                ? `Po takiej redukcji w prognozie nadal zabraknie ${formatMoney(assessment.gapWithCuts)} do rezerwy.`
-                : "Przy takiej redukcji prognoza utrzymuje rezerwę."}</Text>
-            </> : assessment.gap > 0 ? <Text style={styles.label}>W historii brakuje wydatków z kategorii, dla których można oszacować oszczędności.</Text> : null}
-            <Text style={styles.label}>Prognoza do {dayLabel(assessment.horizon, locale)}. {assessment.trackedMonths
-              ? `Szacunek wydatków zmiennych na podstawie ${assessment.trackedMonths} mies. historii.`
-              : "Brak historii wydatków zmiennych. Ocena opiera się na zapisanym planie."}</Text>
-          </> : <Text style={styles.label}>{profile?.walletBalance == null
-            ? "Ustaw stan konta w profilu, aby ocenić ratę."
-            : "Pierwsza rata przypada poza 12-miesięczną prognozą."}</Text>}
+                ? t("Po takiej redukcji w prognozie nadal zabraknie {amount} do rezerwy.", { amount: formatMoney(assessment.gapWithCuts) })
+                : t("Przy takiej redukcji prognoza utrzymuje rezerwę.")}</Text>
+            </> : assessment.gap > 0 ? <Text style={styles.label}>{t("W historii brakuje wydatków z kategorii, dla których można oszacować oszczędności.")}</Text> : null}
+            <Text style={styles.label}>{t("Prognoza do {date}.", { date: dayLabel(assessment.horizon, locale) })}{" "}{assessment.trackedMonths
+              ? t("Szacunek wydatków zmiennych na podstawie {count} mies. historii.", { count: assessment.trackedMonths })
+              : t("Brak historii wydatków zmiennych. Ocena opiera się na zapisanym planie.")}</Text>
+          </> : <Text style={styles.label}>{currentWallet(profile, entries) == null
+            ? t("Ustaw stan konta w profilu, aby ocenić ratę.")
+            : t("Pierwsza rata przypada poza 12-miesięczną prognozą.")}</Text>}
         </View>
       ) : null}
-      {!calculator ? <Button mode="contained" buttonColor={accent} style={styles.primaryButton} contentStyle={styles.primaryContent}
+      {!calculator ? <Button mode="contained" buttonColor={accentFill} textColor="#fff" style={styles.primaryButton} contentStyle={styles.primaryContent}
         disabled={!payable || !name.trim() || saving} loading={saving} onPress={() => void save()}>
         {existing ? t("Zapisz zmiany") : t("Dodaj zobowiązanie")}
       </Button> : null}
@@ -367,13 +378,17 @@ function LoanForm({ onSave, existing }: { onSave?: (loan: Loan) => Promise<void>
 type Dialog = "overpay" | "rate" | "pay" | "override";
 
 function LoanDetails({ loan }: { loan: Loan }) {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { currency, formatMoney } = useMoney();
   const navigation = useNavigation<LoanNavigation>();
   const [expanded, setExpanded] = useState<number | null>(null);
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors, accentFill } = useAccent();
   const { changeLoan } = useFinance();
+  const { profile, members } = useProfile();
+  const isFamily = profile?.accountType === "family";
+  const [payerMemberId, setPayerMemberId] = useState<number | null>(null);
   const rows = useMemo(() => loanSchedule(loan), [loan]);
   const [limit, setLimit] = useState(6);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -399,7 +414,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
       await changeLoan(loan.id, action);
       setDialog(null);
     } catch (error) {
-      Alert.alert("Nie zapisano zmiany", error instanceof Error ? error.message : "Spróbuj ponownie.");
+      Alert.alert(t("Nie zapisano zmiany"), error instanceof Error && hasTranslation(error.message) ? t(error.message) : t("Spróbuj ponownie."));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -407,6 +422,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
   };
 
   const openDialog = (type: Dialog) => {
+    setPayerMemberId(null);
     setValue("");
     setNumber(next ? String(next.number) : "");
     setDate(today);
@@ -414,11 +430,11 @@ function LoanDetails({ loan }: { loan: Loan }) {
     setDialog(type);
   };
 
-  const undo = (key: string) => Alert.alert("Cofnąć spłatę?", "Powiązany wydatek zostanie wycofany, a pozostałe zadłużenie przeliczone.", [
+  const undo = (key: string) => Alert.alert(t("Cofnąć spłatę?"), t("Powiązany wydatek zostanie wycofany, a pozostałe zadłużenie przeliczone."), [
     { text: t("Anuluj"), style: "cancel" },
     { text: t("Cofnij spłatę"), onPress: () => void mutate({ type: "undo", key }) },
   ]);
-  const dialogTitle = dialog === "pay" ? t("Zaksięguj ratę") : dialog === "overpay" ? t("Dodaj nadpłatę") : dialog === "rate" ? t("Zmień oprocentowanie") : "Wpisz ratę z umowy";
+  const dialogTitle = dialog === "pay" ? t("Zaksięguj ratę") : dialog === "overpay" ? t("Dodaj nadpłatę") : dialog === "rate" ? t("Zmień oprocentowanie") : t("Wpisz ratę z umowy");
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -427,7 +443,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
         style={styles.headerEdit}
         disabled={busy} onPress={() => navigation.navigate("EditLoan", { id: loan.id })} />,
     });
-  }, [navigation, loan.id, loan.name, busy]);
+  }, [navigation, loan.id, loan.name, busy, t]);
 
   const total = loan.principal + loan.financedFee;
   const endDate = pendingRows[pendingRows.length - 1]?.date;
@@ -440,7 +456,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
             <Text style={styles.cardTitle}>{loan.name}</Text>
             <Text style={styles.total}>{formatMoney(total)}</Text>
           </View>
-          {loan.kind === "private" ? <Text style={styles.badge}>0% odsetek</Text> : null}
+          {loan.kind === "private" ? <Text style={styles.badge}>{t("0% odsetek")}</Text> : null}
         </View>
         <Progress total={total} remaining={remaining} />
         <AmountSplit total={total} remaining={remaining} />
@@ -448,7 +464,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
       <View style={[styles.stats, { borderColor: surfaces.border }]}>
         {([
           ["calendar-check-outline", t("Rata"), next ? formatMoney(next.amount) : "—"],
-          ["database-outline", "Pozostało", String(pendingRows.length)],
+          ["database-outline", t("Pozostało"), String(pendingRows.length)],
           ["calendar-end-outline", t("Koniec spłaty"), endDate && hasEndDate ? parsePickedDate(endDate).toLocaleDateString(locale, { month: "short", year: "numeric" }) : "—"],
         ] as const).map(([icon, label, value]) => <View key={label} style={styles.stat}>
           <MaterialCommunityIcons name={icon} size={24} color={accent} />
@@ -462,7 +478,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
           const active = row.number === next?.number;
           const open = expanded === row.number;
           return <View key={row.number} style={[styles.scheduleCard, {
-            backgroundColor: row.payment ? "#e8f5ee" : active ? surfaces.surface : "#fff",
+            backgroundColor: row.payment ? colors.positiveSurface : active ? surfaces.surface : colors.background,
             borderColor: active ? accent : surfaces.surface,
           }]}>
             <View style={styles.scheduleRow}>
@@ -470,17 +486,18 @@ function LoanDetails({ loan }: { loan: Loan }) {
                 <MaterialCommunityIcons name="calendar-remove-outline" size={22} color={accent} />
               </View> : <Pressable
                 accessibilityRole="checkbox"
-                accessibilityLabel={row.payment ? `Cofnij spłatę raty ${row.number}` : `Oznacz ratę ${row.number} jako zapłaconą`}
+                accessibilityLabel={row.payment ? t("Cofnij spłatę raty {number}", { number: row.number }) : t("Oznacz ratę {number} jako zapłaconą", { number: row.number })}
                 accessibilityState={{ checked: Boolean(row.payment), disabled: busy || (!row.payment && !active) }}
                 disabled={busy || (!row.payment && !active)}
                 style={styles.paymentCheck}
                 onPress={() => {
                   if (row.payment) undo(row.payment.key);
+                  else if (isFamily) openDialog("pay");
                   else void mutate({ type: "pay", number: row.number, date: today });
                 }}
               >
                 <MaterialCommunityIcons name={row.payment ? "check-circle" : "checkbox-blank-outline"}
-                  size={22} color={row.payment ? "#247249" : active ? accent : "#9a8c9e"} />
+                  size={22} color={row.payment ? colors.positive : active ? accent : colors.iconMuted} />
               </Pressable>}
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
                 onPress={() => setExpanded(open ? null : row.number)} style={styles.scheduleCopy}>
@@ -492,7 +509,7 @@ function LoanDetails({ loan }: { loan: Loan }) {
             {open ? <View style={styles.scheduleDetails}>
               {row.payment ? <Text style={styles.label}>{t("Zapłacona")}{" "}{dayLabel(row.payment.date, locale)}</Text> : null}
               {row.skipped ? <Text style={styles.label}>{t("Pominięta")}</Text> : null}
-              {loan.kind === "credit" && !loan.contractTotalOnly ? <Text style={styles.label}>Kapitał {formatMoney(row.principal)} · odsetki {formatMoney(row.interest)} · opłaty {formatMoney(row.fees)}</Text> : null}
+              {loan.kind === "credit" && !loan.contractTotalOnly ? <Text style={styles.label}>{t("Kapitał {principal} · odsetki {interest} · opłaty {fees}", { principal: formatMoney(row.principal), interest: formatMoney(row.interest), fees: formatMoney(row.fees) })}</Text> : null}
               {row.payment ? <Button compact textColor={accent} disabled={busy} onPress={() => undo(row.payment!.key)}>{t("Cofnij spłatę")}</Button>
                 : row.skipped ? <Button compact textColor={accent} disabled={busy} onPress={() => void mutate({ type: "unskip", number: row.number })}>{t("Cofnij pominięcie")}</Button>
                 : active ? <View style={styles.inline}>
@@ -503,15 +520,15 @@ function LoanDetails({ loan }: { loan: Loan }) {
           </View>;
         })}
       </View>
-      {rows.length > limit ? <Button textColor={accent} onPress={() => setLimit(limit + 24)}>Pokaż więcej rat ({rows.length - limit})</Button> : null}
+      {rows.length > limit ? <Button textColor={accent} onPress={() => setLimit(limit + 24)}>{t("Pokaż więcej rat ({count})", { count: rows.length - limit })}</Button> : null}
       {next ? <>
         <View style={[styles.hint, { backgroundColor: surfaces.surface }]}>
           <MaterialCommunityIcons name="sync" color={accent} size={24} />
-          <Text style={[styles.label, styles.grow]}>Po oznaczeniu raty jako zapłaconej wydatek automatycznie trafi do budżetu.</Text>
+          <Text style={[styles.label, styles.grow]}>{t("Po oznaczeniu raty jako zapłaconej wydatek automatycznie trafi do budżetu.")}</Text>
         </View>
         <View style={[styles.hint, { backgroundColor: surfaces.surface }]}>
           <MaterialCommunityIcons name="bell-outline" color={accent} size={24} />
-          <Text style={[styles.label, styles.grow]}>Przypomnienia o ratach: 7, 3 i 1 dzień przed terminem.</Text>
+          <Text style={[styles.label, styles.grow]}>{t("Przypomnienia o ratach: 7, 3 i 1 dzień przed terminem.")}</Text>
         </View>
       </> : null}
       {remaining > 0 ? <Button mode="outlined" icon="plus-circle-outline" textColor={accent} disabled={busy} onPress={() => openDialog("overpay")}>{t("Dodaj nadpłatę")}</Button> : null}
@@ -534,16 +551,23 @@ function LoanDetails({ loan }: { loan: Loan }) {
                 <Text style={[styles.title, styles.grow]}>{dialogTitle}</Text>
                 <IconButton icon="close" accessibilityLabel={t("Zamknij")} disabled={busy} onPress={() => setDialog(null)} />
               </View>
+              <ScrollView keyboardShouldPersistTaps="handled" style={styles.dialogScroll} contentContainerStyle={styles.dialogFields}>
               {dialog === "pay" ? <Text style={styles.label}>{paymentRow
-                ? `Rata ${paymentRow.number} · ${formatMoney(paymentRow.amount)}`
-                : "Harmonogram się zmienił. Zamknij okno i wybierz aktualną ratę."}</Text> : null}
-              {dialog !== "pay" ? <Field label={dialog === "rate" ? t("Oprocentowanie (%)") : `Kwota (${currency})`} value={value} onChange={setValue} /> : null}
+                ? `${t("Rata")} ${paymentRow.number} · ${formatMoney(paymentRow.amount)}`
+                : t("Harmonogram się zmienił. Zamknij okno i wybierz aktualną ratę.")}</Text> : null}
+              {dialog !== "pay" ? <Field label={dialog === "rate" ? t("Oprocentowanie (%)") : `${t("Kwota")} (${currency})`} value={value} onChange={setValue} /> : null}
               {dialog === "rate" || dialog === "override" ? <Field label={t("Numer raty")} value={number} onChange={setNumber} /> : (
                 <DateField label={t("Data płatności")} date={date} onChange={setDate} maximumDate={parsePickedDate(today)} />
               )}
-              <Button mode="contained" buttonColor={accent} disabled={busy || (dialog === "pay" && !paymentRow)} loading={busy} onPress={() => {
-                if (dialog === "pay" && paymentRow) void mutate({ type: "pay", number: paymentRow.number, date });
-                else if (dialog === "overpay") void mutate({ type: "overpay", amount: numeric(value), date, key: overpayKey.current });
+              {isFamily && (dialog === "pay" || dialog === "overpay") ? (
+                <OwnerPicker members={members} value={payerMemberId} onChange={setPayerMemberId} purpose="payer" />
+              ) : null}
+              </ScrollView>
+              <Button mode="contained" buttonColor={accentFill} textColor="#fff"
+                disabled={busy || (dialog === "pay" && !paymentRow) ||
+                  (isFamily && (dialog === "pay" || dialog === "overpay") && !members.some(member => member.id === payerMemberId))} loading={busy} onPress={() => {
+                if (dialog === "pay" && paymentRow) void mutate({ type: "pay", number: paymentRow.number, date, payerMemberId });
+                else if (dialog === "overpay") void mutate({ type: "overpay", amount: numeric(value), date, key: overpayKey.current, payerMemberId });
                 else if (dialog === "rate") void mutate({ type: "rate", number: numeric(number), rate: numeric(value) });
                 else if (dialog === "override") void mutate({ type: "override", number: numeric(number), amount: numeric(value) });
               }}>{t("Zapisz")}</Button>
@@ -565,6 +589,7 @@ export function NewLoanScreen() {
 }
 
 export function EditLoanScreen() {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const navigation = useNavigation<LoanNavigation>();
   const { params } = useRoute<RouteProp<LoanRoutes, "EditLoan">>();
@@ -578,6 +603,7 @@ export function EditLoanScreen() {
 }
 
 export function LoanDetailsScreen() {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { params } = useRoute<RouteProp<LoanRoutes, "LoanDetails">>();
   const { loans } = useFinance();
@@ -586,10 +612,11 @@ export function LoanDetailsScreen() {
 }
 
 export default function LoansScreen() {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { formatMoney } = useMoney();
   const navigation = useNavigation<LoanNavigation>();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill } = useAccent();
   const { loans } = useFinance();
   const [tab, setTab] = useState("list");
   const total = loans.reduce((sum, item) => sum + item.principal + item.financedFee, 0);
@@ -599,13 +626,13 @@ export default function LoansScreen() {
     navigation.setOptions({
       headerRight: () => <IconButton icon="plus" iconColor="#fff" accessibilityLabel={t("Dodaj zobowiązanie")} onPress={() => navigation.navigate("NewLoan")} />,
     });
-  }, [navigation]);
+  }, [navigation, t]);
 
   return <LoanPage tabs>
     <View style={[styles.tabs, { backgroundColor: surfaces.surface }]}>
-      {([["list", "format-list-bulleted", "Moje zobowiązania"], ["calculator", "calculator", "Kalkulator"]] as const).map(([key, icon, label]) => (
+      {([["list", "format-list-bulleted", t("Moje zobowiązania")], ["calculator", "calculator", t("Kalkulator")]] as const).map(([key, icon, label]) => (
         <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }}
-          onPress={() => setTab(key)} style={[styles.tab, tab === key && { backgroundColor: accent }]}>
+          onPress={() => setTab(key)} style={[styles.tab, tab === key && { backgroundColor: accentFill }]}>
           <MaterialCommunityIcons name={icon} size={20} color={tab === key ? "#fff" : accent} />
           <Text style={[styles.tabLabel, tab === key && styles.white]}>{label}</Text>
         </Pressable>
@@ -636,21 +663,21 @@ export default function LoansScreen() {
           </View>
           <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
         </Pressable>;
-      })}</View> : <Button mode="contained" buttonColor={accent} icon="plus" onPress={() => navigation.navigate("NewLoan")}>{t("Dodaj pierwsze zobowiązanie")}</Button>}
+      })}</View> : <Button mode="contained" buttonColor={accentFill} textColor="#fff" icon="plus" onPress={() => navigation.navigate("NewLoan")}>{t("Dodaj pierwsze zobowiązanie")}</Button>}
     </>}
   </LoanPage>;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   headerEdit: { margin: 0, marginRight: -8 },
   screen: { flex: 1 },
-  sheet: { flex: 1, backgroundColor: "#fcfaff" },
+  sheet: { flex: 1, backgroundColor: colors.panel },
   content: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 120, gap: 20 },
   tabContent: { paddingBottom: 135 },
-  card: { backgroundColor: "#fff", padding: 16, borderRadius: 16, gap: 12, elevation: 2, shadowColor: "#37243d", shadowOpacity: 0.09, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
+  card: { backgroundColor: colors.background, padding: 16, borderRadius: 16, gap: 12, elevation: 2, shadowColor: "#37243d", shadowOpacity: 0.09, shadowRadius: 5, shadowOffset: { width: 0, height: 2 } },
   tabs: { flexDirection: "row", borderRadius: 13, padding: 3, gap: 3 },
   tab: { flex: 1, minHeight: 42, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
-  tabLabel: { fontFamily: "MontserratSemiBold", fontSize: 11, color: "#43334a" },
+  tabLabel: { fontFamily: "MontserratSemiBold", fontSize: 11, color: colors.secondary },
   choiceRow: { flexDirection: "row", gap: 12 },
   radioChoice: { flex: 1, flexDirection: "row", alignItems: "center", minHeight: 48, gap: 7, padding: 8, borderRadius: 12, borderWidth: 1 },
   resultCard: { flex: 1, borderRadius: 14, padding: 12, gap: 6 },
@@ -662,8 +689,8 @@ const styles = StyleSheet.create({
   track: { height: 9, borderRadius: 8 },
   loanList: { gap: 12 },
   loanCopy: { gap: 3 },
-  loanTitle: { fontFamily: "MontserratSemiBold", fontSize: 15, color: "#1f1220" },
-  badge: { color: "#205635", backgroundColor: "#dff5e5", borderRadius: 8, padding: 5, fontSize: 10 },
+  loanTitle: { fontFamily: "MontserratSemiBold", fontSize: 15, color: colors.text },
+  badge: { color: colors.positive, backgroundColor: colors.positiveSurface, borderRadius: 8, padding: 5, fontSize: 10 },
   stats: { flexDirection: "row", borderBottomWidth: 1, paddingBottom: 12 },
   stat: { flex: 1, alignItems: "center", gap: 3 },
   schedule: { gap: 8 },
@@ -678,12 +705,14 @@ const styles = StyleSheet.create({
   primaryContent: { minHeight: 48 },
   heading: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   grow: { flex: 1 },
-  title: { fontFamily: "MontserratSemiBold", fontSize: 20, color: "#1f1220" },
+  title: { fontFamily: "MontserratSemiBold", fontSize: 20, color: colors.text },
   total: { fontFamily: "MontserratSemiBold", fontSize: 28 },
-  label: { fontFamily: "PoppinsRegular", fontSize: 13, color: "#5c5160" },
-  cardTitle: { fontFamily: "MontserratSemiBold", fontSize: 14, color: "#1f1220" },
-  field: { backgroundColor: "#fff" },
-  overlay: { flex: 1, backgroundColor: "rgba(26,12,31,0.58)" },
+  label: { fontFamily: "PoppinsRegular", fontSize: 13, color: colors.secondary },
+  cardTitle: { fontFamily: "MontserratSemiBold", fontSize: 14, color: colors.text },
+  field: { backgroundColor: colors.input },
+  overlay: { flex: 1, backgroundColor: colors.overlay },
   dialogCenter: { flex: 1, justifyContent: "center", alignItems: "center", padding: 16 },
-  dialog: { width: "100%", maxWidth: 480, borderRadius: 26, padding: 16, gap: 12, backgroundColor: "#fff" },
+  dialogScroll: { flexGrow: 0, flexShrink: 1 },
+  dialogFields: { gap: 12 },
+  dialog: { width: "100%", maxWidth: 480, maxHeight: "100%", borderRadius: 26, padding: 16, gap: 12, backgroundColor: colors.panel },
 });

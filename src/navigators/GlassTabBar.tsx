@@ -21,11 +21,11 @@ function useLiquidGlass() {
 
 export default function GlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
-  const { accent } = useAccent();
+  const { accent, colors, isDark, surfaces } = useAccent();
   const liquid = useLiquidGlass();
   const keyboardVisible = useKeyboardVisible();
   const bottomPad = Math.max(insets.bottom, 8);
-  const pillTint = tinycolor.mix(accent, "#ffffff", 94).toHexString();
+  const pillTint = isDark ? colors.panel : tinycolor.mix(accent, "#ffffff", 94).toHexString();
   if (keyboardVisible) return null;
 
   const items = (
@@ -35,7 +35,7 @@ export default function GlassTabBar({ state, descriptors, navigation }: BottomTa
         const { options } = descriptors[route.key];
         const raw = options.tabBarLabel ?? options.title ?? route.name;
         const label = typeof raw === "string" ? raw : route.name;
-        const color = focused ? accent : "#6b5f6a";
+        const color = focused ? accent : colors.muted;
         return (
           <Pressable
             key={route.key}
@@ -68,11 +68,12 @@ export default function GlassTabBar({ state, descriptors, navigation }: BottomTa
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { paddingBottom: bottomPad }]}>
       <View style={styles.shadow}>
-      <View style={[styles.pill, { backgroundColor: tinycolor(pillTint).setAlpha(0.94).toRgbString(), borderColor: hexToRGB(accent, 0.08) }]}>
+      <View style={[styles.pill, { backgroundColor: tinycolor(pillTint).setAlpha(0.94).toRgbString(), borderColor: isDark ? surfaces.border : hexToRGB(accent, 0.08) }]}>
         {liquid ? (
           <GlassView
             style={StyleSheet.absoluteFill}
             glassEffectStyle="regular"
+            colorScheme={isDark ? "dark" : "light"}
             tintColor={hexToRGB(accent, 0.06)}
             isInteractive
             pointerEvents="none"
@@ -81,7 +82,7 @@ export default function GlassTabBar({ state, descriptors, navigation }: BottomTa
           <BlurView
             style={StyleSheet.absoluteFill}
             intensity={45}
-            tint="light"
+            tint={isDark ? "dark" : "light"}
             pointerEvents="none"
           />
         ) : null}
@@ -108,8 +109,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderRadius: 34,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.55)",
-    backgroundColor: "rgba(255,255,255,0.28)",
   },
   row: {
     flexDirection: "row",

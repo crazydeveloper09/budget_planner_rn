@@ -48,6 +48,8 @@ export type HouseholdDoc = {
   name: string;
   accountType: AccountType;
   ownerId: mongoose.Types.ObjectId;
+  additionalBudget?: boolean;
+  updatedAt?: Date;
   inviteCode: string;
   dailySaldo: number;
   people: HouseholdPerson[];
@@ -61,6 +63,7 @@ const householdSchema = new Schema<HouseholdDoc>(
     name: { type: String, required: true, trim: true },
     accountType: { type: String, enum: ["personal", "business", "family"], required: true },
     ownerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    additionalBudget: { type: Boolean },
     inviteCode: { type: String, required: true, unique: true },
     dailySaldo: { type: Number, default: 100 },
     people: {
@@ -122,5 +125,10 @@ const householdSchema = new Schema<HouseholdDoc>(
   },
   { timestamps: true }
 );
+
+householdSchema.index({ ownerId: 1, accountType: 1 }, {
+  unique: true,
+  partialFilterExpression: { additionalBudget: true },
+});
 
 export const Household = mongoose.model("Household", householdSchema);

@@ -20,7 +20,7 @@ function OnboardingRoute() {
 }
 
 const RootNavigator = () => {
-  const { accent } = useAccent();
+  const { accentFill, colors } = useAccent();
   const insets = useSafeAreaInsets();
   const frame = useSafeAreaFrame();
   const { isReady: authReady } = useAuth();
@@ -40,9 +40,9 @@ const RootNavigator = () => {
       screenOptions={{
         headerShown: false,
         statusBarStyle: "light",
-        statusBarBackgroundColor: accent,
+        statusBarBackgroundColor: accentFill,
         animation: "slide_from_right",
-        contentStyle: { backgroundColor: "#fff" },
+        contentStyle: { backgroundColor: colors.background },
       }}
     >
       {profile ? (
@@ -62,10 +62,10 @@ const RootNavigator = () => {
   if (Platform.OS !== "android") return navigator;
 
   return (
-    <View style={[styles.root, { backgroundColor: accent }]}>
-      <StatusBar barStyle="light-content" backgroundColor={accent} translucent />
+    <View style={[styles.root, { backgroundColor: accentFill }]}>
+      <StatusBar barStyle="light-content" />
       {/* Reserve real space outside native screens instead of overlaying their surfaces. */}
-      <View style={{ height: insets.top, backgroundColor: accent }} />
+      <View style={{ height: insets.top, backgroundColor: accentFill }} />
       <SafeAreaProvider
         style={styles.root}
         initialMetrics={{

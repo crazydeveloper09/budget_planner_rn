@@ -30,7 +30,7 @@ export async function unlockE2e(input: { password: string; inviteCode?: string }
     if (!dek && wraps.length > 0) {
       dek = await tryUnwrap(wraps, secrets);
     }
-    if (!dek && role === "owner") {
+    if (!dek && role === "owner" && !me.e2e?.ciphertext && wraps.length === 0) {
       dek = randomDek();
     }
   } catch {

@@ -1,3 +1,4 @@
+import type { AppColors } from "../helpers/colors";
 import { useLanguage } from "../i18n/language";
 import { useTranslation } from "../i18n/messages";
 import React from "react";
@@ -6,7 +7,7 @@ import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Receipt } from "../db/interfaces";
 import { useMoney } from "../helpers/useMoney";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 
 type ReceiptPreviewModalProps = {
   receipt: Receipt | null;
@@ -25,10 +26,11 @@ function formatDay(iso: string, locale: string) {
 }
 
 const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({ receipt, onClose, onDelete }) => {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { formatMoney } = useMoney();
-  const { accent } = useAccent();
+  const { accent, colors } = useAccent();
   if (!receipt) return null;
 
   return (
@@ -38,7 +40,7 @@ const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({ receipt, onCl
           <View style={styles.head}>
             <Text style={styles.title}>{receipt.name || t(receipt.category)}</Text>
             <Pressable onPress={onClose} hitSlop={8}>
-              <MaterialCommunityIcons name="close" size={22} color="#6b5f6a" />
+              <MaterialCommunityIcons name="close" size={22} color={colors.muted} />
             </Pressable>
           </View>
           <Text style={styles.meta}>
@@ -61,15 +63,15 @@ const ReceiptPreviewModal: React.FC<ReceiptPreviewModalProps> = ({ receipt, onCl
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(20, 8, 18, 0.72)",
+    backgroundColor: colors.overlay,
     justifyContent: "center",
     padding: 16,
   },
   sheet: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
     borderRadius: 18,
     padding: 14,
     maxHeight: "92%",
@@ -82,21 +84,21 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "MontserratSemiBold",
     fontSize: 18,
-    color: "#1f1220",
+    color: colors.text,
     flex: 1,
     marginRight: 12,
   },
   meta: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 4,
     marginBottom: 10,
   },
   image: {
     width: "100%",
     height: 420,
-    backgroundColor: "#1f1220",
+    backgroundColor: colors.text,
     borderRadius: 12,
   },
   deleteBtn: {

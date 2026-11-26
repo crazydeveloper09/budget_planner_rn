@@ -32,19 +32,18 @@ export async function hasStoredSession(profileId: number): Promise<boolean> {
   return Boolean(token);
 }
 
-async function copyIfMissing(from: string, to: string) {
-  const existing = await SecureStore.getItemAsync(to);
-  if (existing) return;
-  const legacy = await SecureStore.getItemAsync(from);
-  if (!legacy) return;
-  await SecureStore.setItemAsync(to, legacy);
-}
-
 export async function migrateLegacySession(profileId: number) {
-  await copyIfMissing(LEGACY_TOKEN, tokenKey(profileId));
-  await copyIfMissing(LEGACY_SESSION, sessionKey(profileId));
-  await copyIfMissing(LEGACY_DEK, dekKey(profileId));
-  await copyIfMissing(LEGACY_WRAP, wrapKey(profileId));
+  const token = await SecureStore.getItemAsync(LEGACY_TOKEN);
+  const session = await SecureStore.getItemAsync(LEGACY_SESSION);
+  if (token && session && !(await hasStoredSession(profileId))) {
+    for (const [from, to] of [[LEGACY_DEK, dekKey(profileId)], [LEGACY_WRAP, wrapKey(profileId)]]) {
+      const value = await SecureStore.getItemAsync(from);
+      if (value) await SecureStore.setItemAsync(to, value);
+    }
+    await SecureStore.setItemAsync(sessionKey(profileId), session);
+    await SecureStore.setItemAsync(tokenKey(profileId), token);
+  }
+  await clearLegacySession();
 }
 
 export function setBoundProfileId(profileId: number | null) {
@@ -56,4 +55,10 @@ export async function clearProfileSession(profileId: number) {
   await SecureStore.deleteItemAsync(sessionKey(profileId));
   await SecureStore.deleteItemAsync(dekKey(profileId));
   await SecureStore.deleteItemAsync(wrapKey(profileId));
+}
+
+export async function clearLegacySession() {
+  await Promise.all(
+    [LEGACY_TOKEN, LEGACY_SESSION, LEGACY_DEK, LEGACY_WRAP].map(key => SecureStore.deleteItemAsync(key))
+  );
 }

@@ -1,3 +1,5 @@
+import bcrypt from "bcrypt";
+import rateLimit from "express-rate-limit";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { randomInviteCode } from "../lib/crypto.js";
@@ -53,16 +55,16 @@ router.get("/me", requireAccess, async (req, res) => {
     res.status(401).json({ error: "Brak sesji. Zaloguj się ponownie." });
     return;
   }
-  const household = user.householdId ? await Household.findById(user.householdId) : null;
+  const household = authed.householdId ? await Household.findById(authed.householdId) : null;
   const members = household
-    ? await User.find({ householdId: household._id, totpEnabled: true }).select(
+    ? await User.find({ $or: [{ householdId: household._id }, { _id: household.ownerId }], totpEnabled: true }).select(
         "username displayName role familyMemberName"
       )
     : [];
   const includeInvite = user.role === "owner";
   res.json({
-    accessToken: signAccessToken(user),
-    user: publicUser(user),
+    accessToken: signAccessToken(user, authed.householdId),
+    user: publicUser(user, authed.householdId),
     household: household ? publicHousehold(household, { includeInvite }) : null,
     members: members.map((member) => ({
       id: String(member._id),
@@ -77,6 +79,10 @@ router.get("/me", requireAccess, async (req, res) => {
   });
 });
 
+function pushTokenPath(householdId: string | null, primary: unknown) {
+  return householdId && householdId !== String(primary) ? `linkedBudgetPushTokens.${householdId}` : "expoPushTokens";
+}
+
 router.put("/me/push-token", requireAccess, async (req, res) => {
   const authed = req as AuthedRequest;
   const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
@@ -89,8 +95,9 @@ router.put("/me/push-token", requireAccess, async (req, res) => {
     res.status(401).json({ error: "Brak sesji. Zaloguj się ponownie." });
     return;
   }
-  user.expoPushTokens = Array.from(new Set([...(user.expoPushTokens ?? []), token])).slice(-5);
-  await user.save();
+  const path = pushTokenPath(authed.householdId, user.householdId);
+  await User.updateOne({ _id: user._id }, { $pull: { [path]: token } });
+  await User.updateOne({ _id: user._id }, { $push: { [path]: { $each: [token], $slice: -5 } } });
   res.json({ ok: true });
 });
 
@@ -107,12 +114,8 @@ router.delete("/me/push-token", requireAccess, async (req, res) => {
     res.status(401).json({ error: "Brak sesji. Zaloguj się ponownie." });
     return;
   }
-  if (token) {
-    user.expoPushTokens = (user.expoPushTokens ?? []).filter((item) => item !== token);
-  } else {
-    user.expoPushTokens = [];
-  }
-  await user.save();
+  const path = pushTokenPath(authed.householdId, user.householdId);
+  await User.updateOne({ _id: user._id }, token ? { $pull: { [path]: token } } : { $unset: { [path]: 1 } });
   res.json({ ok: true });
 });
 
@@ -138,14 +141,21 @@ router.post("/households/chat-notify", requireAccess, async (req, res) => {
   }
 
   const householdOid = new mongoose.Types.ObjectId(authed.householdId);
+  const household = await Household.findById(householdOid).select("ownerId");
+  if (!household) {
+    res.status(404).json({ error: "Nie znaleziono konta w chmurze." });
+    return;
+  }
   const members = await User.find({
-    householdId: householdOid,
+    $or: [{ householdId: householdOid }, { _id: household.ownerId }],
     totpEnabled: true,
     _id: { $ne: new mongoose.Types.ObjectId(authed.userId) },
-  }).select("expoPushTokens");
-  const tokens = Array.from(
-    new Set(members.flatMap((member) => member.expoPushTokens ?? []).filter(isExpoPushToken))
-  );
+  }).select("householdId expoPushTokens linkedBudgetPushTokens");
+  const tokens = Array.from(new Set(members.flatMap(member =>
+    pushTokenPath(authed.householdId, member.householdId) === "expoPushTokens"
+      ? member.expoPushTokens ?? []
+      : member.linkedBudgetPushTokens?.get(String(householdOid)) ?? []
+  ).filter(isExpoPushToken)));
   const body =
     kind === "plan"
       ? `${authorName} zaplanował kwotę w „${topicTitle}”`
@@ -157,7 +167,7 @@ router.post("/households/chat-notify", requireAccess, async (req, res) => {
       body,
       sound: "default",
       channelId: "chat",
-      data: { type: "chat", topicId, title: topicTitle },
+      data: { type: "chat", topicId, title: topicTitle, householdId: String(householdOid) },
     }))
   );
   const stale = new Set<string>();
@@ -168,10 +178,10 @@ router.post("/households/chat-notify", requireAccess, async (req, res) => {
     }
   });
   if (stale.size > 0) {
-    await User.updateMany(
-      { householdId: authed.householdId },
-      { $pull: { expoPushTokens: { $in: Array.from(stale) } } }
-    );
+    await Promise.all(members.map(member => User.updateOne(
+      { _id: member._id },
+      { $pull: { [pushTokenPath(authed.householdId, member.householdId)]: { $in: Array.from(stale) } } }
+    )));
   }
   res.json({ ok: true });
 });
@@ -190,6 +200,60 @@ router.get("/households/snapshot", requireAccess, async (req, res) => {
   const user = await User.findById(authed.userId);
   res.json(snapshot(household, authed.role === "owner", user));
 });
+
+const createLinkedBudgetLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20 });
+
+router.post("/households/linked", requireAccess, createLinkedBudgetLimit, (req, res, next) => {
+  void createLinkedBudget(req as AuthedRequest, res).catch(next);
+});
+
+async function createLinkedBudget(req: AuthedRequest, res: import("express").Response) {
+  const { userId, role, householdId } = req;
+  if (role !== "owner" || !householdId) {
+    res.status(403).json({ error: "Tylko właściciel budżetu może dodać kolejny budżet do tego loginu." });
+    return;
+  }
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const accountType = ACCOUNT_TYPES.find(type => type === req.body?.accountType);
+  const { password, salt, wrappedDek } = req.body ?? {};
+  if (name.length < 2 || name.length > 120 || !accountType ||
+    typeof password !== "string" || password.length < 8 || password.length > 72 ||
+    typeof salt !== "string" || !/^[a-f0-9]{32}$/i.test(salt) ||
+    typeof wrappedDek !== "string" || !/^[a-f0-9]{120}$/i.test(wrappedDek)) {
+    res.status(400).json({ error: "Sprawdź nazwę budżetu i hasło do konta w chmurze." });
+    return;
+  }
+  const user = await User.findById(userId);
+  if (!user || !await bcrypt.compare(password, user.passwordHash)) {
+    res.status(400).json({ error: "Nieprawidłowe hasło do konta w chmurze." });
+    return;
+  }
+  const primary = await Household.findOne({ _id: user.householdId, ownerId: user._id, accountType });
+  const findAdditional = () => Household.findOne({ ownerId: user._id, accountType, additionalBudget: true });
+  let household = primary ?? await findAdditional();
+  let created = false;
+  if (!household) {
+    try {
+      household = await Household.create({
+        name, accountType, ownerId: user._id, inviteCode: await uniqueInviteCode(), additionalBudget: true,
+        e2e: { wraps: [{ kind: "user", userId: user._id, salt, wrappedDek }] },
+      });
+      created = true;
+    } catch (error) {
+      if (!(error instanceof mongoose.mongo.MongoServerError) || error.code !== 11000) throw error;
+      household = await findAdditional();
+      if (!household) throw error;
+    }
+  }
+  const id = String(household._id);
+  res.status(created ? 201 : 200).json({
+    needsInitialSync: Boolean(household.additionalBudget && !household.e2e?.ciphertext),
+    accessToken: signAccessToken(user, id),
+    user: publicUser(user, id),
+    household: publicHousehold(household, { includeInvite: true }),
+    e2e: publicE2e(household, user),
+  });
+}
 
 router.post("/households", requireAccess, async (req, res) => {
   const authed = req as AuthedRequest;
@@ -245,6 +309,16 @@ router.put("/households/snapshot", requireAccess, async (req, res) => {
   const household = await Household.findById(authed.householdId);
   if (!household) {
     res.status(404).json({ error: "Nie znaleziono konta w chmurze." });
+    return;
+  }
+
+  if (req.body?.householdId !== undefined && req.body.householdId !== String(household._id)) {
+    res.status(409).json({ error: "Budżet nie pasuje do konta w chmurze." });
+    return;
+  }
+
+  if (req.body?.accountType !== undefined && req.body.accountType !== household.accountType) {
+    res.status(409).json({ error: "Typ budżetu nie pasuje do konta w chmurze." });
     return;
   }
 

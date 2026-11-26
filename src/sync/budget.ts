@@ -1,15 +1,16 @@
 import { api } from "../api/client";
 import { CloudEntry, CloudFamilyPerson, E2eEnvelope } from "../api/types";
 import { BudgetPlaintext, decryptBudget, encryptBudget } from "../crypto/e2e";
-import { loadDek, requireDek } from "../crypto/keystore";
+import { loadDek } from "../crypto/keystore";
 import { Member, Transaction, User, WalletAdjustment } from "../db/interfaces";
 import { listChatMessages, listChatTopics, mergeChat } from "../db/chat";
 import { listGoals, mergeGoals } from "../db/goals";
-import { listMembers, replaceMembers } from "../db/members";
-import { createProfile, getProfile, setCloudProfileId, updateProfile } from "../db/profile";
+import { anchorImportedMemberWallets, listMembers, replaceMembers } from "../db/members";
+import { getProfileById, updateProfile } from "../db/profile";
+import { withDatabaseTransaction, type Database } from "../db/init";
 import { listTransactions, replaceAllTransactions } from "../db/transactions";
 import { readLoanLedger, replaceLoans } from "../db/loans";
-import { currentWallet } from "../helpers/wallet";
+import { currentMemberWallet, currentWallet } from "../helpers/wallet";
 import { ownerLabel } from "../helpers/owners";
 import { downloadRemoteReceipts, migrateEmbeddedReceipts, uploadLocalReceipts } from "./receipts";
 import { hasInternet } from "./connectivity";
@@ -17,6 +18,7 @@ import { clearPendingBudget, hasPendingBudget, markBudgetPending } from "./pendi
 
 type SnapshotResponse = {
   household: {
+    id: string;
     name: string;
     accountType: User["accountType"];
     currency?: string;
@@ -36,7 +38,12 @@ type SnapshotResponse = {
 
 let lastApplied: { profileId: number; auth: unknown; snapshot: string } | null = null;
 
+function memberIndexes(people: Member[]) {
+  return new Map(people.map((person, index) => [person.id, index]));
+}
+
 function toCloudEntries(entries: Transaction[], people: Member[]): CloudEntry[] {
+  const indexes = memberIndexes(people);
   return entries.map((entry) => {
     const label = ownerLabel(entry.memberId, people);
     return {
@@ -49,28 +56,40 @@ function toCloudEntries(entries: Transaction[], people: Member[]): CloudEntry[] 
       loanPaymentKey: entry.loanPaymentKey,
       recurringKey: entry.recurringKey,
       ownerName: label === "Wspólny" ? null : label,
+      ownerIndex: indexes.get(entry.memberId ?? 0),
+      payerIndex: indexes.get(entry.payerMemberId ?? 0),
     };
   });
 }
 
-export async function pushSqliteBudget(): Promise<SnapshotResponse | null> {
-  const profile = await getProfile();
-  if (!profile) return null;
-  const revision = await markBudgetPending(profile.id);
+export type BudgetSyncScope = { profileId: number; householdId: string; accountType: User["accountType"]; signal: AbortSignal };
+
+export async function pushSqliteBudget({ profileId, householdId, accountType, signal }: BudgetSyncScope): Promise<SnapshotResponse | null> {
+  const active = await getProfileById(profileId);
+  if (!active || active.accountType !== accountType || signal.aborted) return null;
+  const revision = await markBudgetPending(active.id);
   if (!(await hasInternet())) return null;
-  const people = await listMembers(profile.id);
-  const { entries, loans } = await readLoanLedger(profile.id);
+  const { profile, people, entries, loans } = active.accountType === "family"
+    ? await withDatabaseTransaction(async database => ({
+        profile: (await getProfileById(active.id, database)) ?? active,
+        people: await listMembers(active.id, database),
+        ...await readLoanLedger(active.id, database),
+      }))
+    : { profile: active, people: await listMembers(active.id), ...await readLoanLedger(active.id) };
+  const indexes = memberIndexes(people);
   const topics = await listChatTopics(profile.id);
   const messages = await listChatMessages(profile.id);
   const goals = await listGoals(profile.id);
-  const dek = await requireDek();
+  if (signal.aborted) return null;
+  const dek = await loadDek();
+  if (!dek || signal.aborted) return null;
   const e2e = encryptBudget(dek, {
     profile: {
       name: profile.name,
       accountType: profile.accountType,
       currency: profile.currency,
       dailySaldo: profile.dailySaldo,
-      walletBalance: currentWallet(profile, entries),
+      walletBalance: currentWallet({ ...profile, walletMembers: people }, entries),
       walletSetOn: profile.walletSetOn,
       walletAfterId: 0,
       walletBaselineCount: entries.length,
@@ -82,6 +101,7 @@ export async function pushSqliteBudget(): Promise<SnapshotResponse | null> {
       role: person.role,
       dailySaldo: person.dailySaldo,
       salary: person.salary,
+      walletBalance: currentMemberWallet(person, entries),
     })),
     entries: toCloudEntries(entries, people),
     loans,
@@ -111,7 +131,10 @@ export async function pushSqliteBudget(): Promise<SnapshotResponse | null> {
           ? {
               ...message.plan,
               ownerName: ownerLabel(message.plan.memberId, people) === "Wspólny" ? null : ownerLabel(message.plan.memberId, people),
+              ownerIndex: indexes.get(message.plan.memberId ?? 0),
+              payerIndex: indexes.get(message.plan.payerMemberId ?? 0),
               memberId: null,
+              payerMemberId: null,
             }
           : null,
       })),
@@ -123,9 +146,11 @@ export async function pushSqliteBudget(): Promise<SnapshotResponse | null> {
       role: person.role,
     })),
     e2e,
-  });
+    accountType,
+    householdId,
+  }, { signal });
   try {
-    await uploadLocalReceipts(profile.id);
+    await uploadLocalReceipts(profile.id, signal);
   } catch {
     // budżet już w chmurze; zdjęcia dociągną się przy następnym syncu
   }
@@ -133,20 +158,17 @@ export async function pushSqliteBudget(): Promise<SnapshotResponse | null> {
   return data;
 }
 
-export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknown>): Promise<User | null> {
-  const localProfile = await getProfile();
-  if (!(await hasInternet())) return localProfile;
-  // Never replace unsent local changes with a remote snapshot.
-  if (localProfile && await hasPendingBudget(localProfile.id)) return localProfile;
-  const { data } = await api.get<SnapshotResponse>("/households/snapshot");
-  const activeProfile = await getProfile();
-  if (activeProfile && await hasPendingBudget(activeProfile.id)) return activeProfile;
-  const signature = JSON.stringify(data);
+export async function pullCloudBudgetIntoSqlite({ profileId, householdId, accountType, signal }: BudgetSyncScope, onApplied?: () => Promise<unknown>): Promise<User | null> {
+  const profile = await getProfileById(profileId);
+  if (!profile || profile.accountType !== accountType || signal.aborted) return null;
+  if (!(await hasInternet()) || signal.aborted || await hasPendingBudget(profileId)) return profile;
   const auth = api.defaults.headers.common.Authorization;
-  if (activeProfile && lastApplied?.profileId === activeProfile.id && lastApplied.auth === auth && lastApplied.snapshot === signature) {
-    // Keep local edits and IDs intact when the server has no new snapshot.
-    try { await downloadRemoteReceipts(activeProfile.id, await listTransactions(activeProfile.id)); } catch {}
-    return activeProfile;
+  const { data } = await api.get<SnapshotResponse>("/households/snapshot", { signal });
+  if (signal.aborted || data.household.id !== householdId || data.household.accountType !== accountType || await hasPendingBudget(profileId)) return profile;
+  const signature = JSON.stringify(data);
+  if (lastApplied?.profileId === profileId && lastApplied.auth === auth && lastApplied.snapshot === signature) {
+    try { await downloadRemoteReceipts(profileId, await listTransactions(profileId), signal); } catch {}
+    return profile;
   }
   let snapshot: {
     household: SnapshotResponse["household"];
@@ -168,8 +190,10 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
       throw new Error("Brak klucza szyfrowania. Zaloguj się ponownie.");
     }
     const plain = decryptBudget(dek, data.e2e);
+    if (plain.profile.accountType !== accountType || signal.aborted) return profile;
     snapshot = {
       household: {
+        id: data.household.id,
         name: plain.profile.name,
         accountType: plain.profile.accountType,
         currency: plain.profile.currency,
@@ -189,6 +213,7 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
           role: person.role,
           dailySaldo: person.dailySaldo,
           salary: person.salary,
+          walletBalance: person.walletBalance,
           inviteCode: cloud?.inviteCode ?? null,
           linked: Boolean(cloud?.linked),
         };
@@ -201,7 +226,6 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
     };
   }
 
-  let profile = await getProfile();
   // Upgrade legacy snapshots using the local replica when it still contains the same ledger.
   if (profile && snapshot.household.walletBaselineCount == null) {
     const localEntries = await listTransactions(profile.id);
@@ -211,76 +235,75 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
       && profile.walletBalance === snapshot.household.walletBalance
       && profile.walletAfterId === snapshot.household.walletAfterId) {
       snapshot.household = { ...snapshot.household,
-        walletBalance: currentWallet(profile, localEntries), walletBaselineCount: snapshot.entries.length };
+        walletBalance: currentWallet({ ...profile, walletMembers: localPeople }, localEntries), walletBaselineCount: snapshot.entries.length };
     }
   }
-  if (!profile) {
-    profile = await createProfile(
-      {
-        name: snapshot.household.name,
-        accountType: snapshot.household.accountType,
-        currency: snapshot.household.currency,
-        walletBalance: snapshot.household.walletBalance,
-        walletSetOn: snapshot.household.walletSetOn,
-        walletAfterId: snapshot.household.walletAfterId,
-        walletRecurringMonth: snapshot.household.walletRecurringMonth,
-        walletHistory: snapshot.household.walletHistory,
-      },
-      { linkCloud: true }
-    );
-  } else {
-    await setCloudProfileId(profile.id);
-    profile =
-      (await updateProfile(profile.id, {
-        name: snapshot.household.name,
-        accountType: snapshot.household.accountType,
-        currency: snapshot.household.currency,
-        dailySaldo: snapshot.household.dailySaldo,
-        walletBalance: snapshot.household.walletBalance,
-        walletSetOn: snapshot.household.walletSetOn,
-        walletAfterId: snapshot.household.walletAfterId,
-        walletRecurringMonth: snapshot.household.walletRecurringMonth,
-        walletHistory: snapshot.household.walletHistory,
-      })) ?? profile;
-  }
-
-  const members = await replaceMembers(
-    profile.id,
-    snapshot.people.map((person) => ({
+  const household = snapshot.household;
+  const walletInput = {
+    name: household.name,
+    accountType: household.accountType,
+    currency: household.currency,
+    dailySaldo: household.dailySaldo,
+    walletBalance: household.walletBalance,
+    walletSetOn: household.walletSetOn,
+    walletAfterId: household.walletAfterId,
+    walletRecurringMonth: household.walletRecurringMonth,
+    walletHistory: household.walletHistory,
+  };
+  const loans = snapshot.loans;
+  const hasMemberWallets = household.accountType === "family"
+    && snapshot.people.some(person => Number.isFinite(person.walletBalance));
+  const replaceLedger = async (connection?: Database) => {
+    if (signal.aborted) throw new Error("Budget session changed");
+    const imported = (await updateProfile(profile.id, walletInput, connection)) ?? profile;
+    const profileId = imported.id;
+    const members = await replaceMembers(profileId, snapshot.people.map(person => ({
       name: person.name,
       role: person.role,
       dailySaldo: person.dailySaldo,
       salary: person.salary,
-    }))
-  );
-  const idsByName = Object.fromEntries(members.map((person) => [person.name, person.id]));
-  const nextEntries = snapshot.entries.map((item) => ({
-    date: item.date,
-    type: item.type,
-    name: item.name,
-    category: item.category,
-    amount: item.amount,
-    regular: item.regular,
-    loanPaymentKey: item.loanPaymentKey,
-    recurringKey: item.recurringKey,
-    memberId: item.ownerName ? idsByName[item.ownerName] ?? null : null,
-  }));
-  const profileId = profile.id;
-  const loans = snapshot.loans;
-  await replaceAllTransactions(profileId, nextEntries, loans
-    ? (db) => replaceLoans(profileId, loans, db)
-    : undefined);
-  const storedEntries = await listTransactions(profile.id);
-  // Imported transactions receive new SQLite IDs; re-anchor the cloud wallet locally.
-  if (snapshot.household.walletBaselineCount != null) {
-    const included = storedEntries.slice().sort((a, b) => a.id - b.id).slice(0, snapshot.household.walletBaselineCount);
-    profile = (await updateProfile(profile.id, {
-      walletAfterId: included.reduce((max, entry) => Math.max(max, entry.id), 0),
-    })) ?? profile;
-  }
+      walletBalance: hasMemberWallets && Number.isFinite(person.walletBalance) ? person.walletBalance : null,
+    })), connection);
+    const idsByName = Object.fromEntries(members.map(person => [person.name, person.id]));
+    const resolveOwner = (index?: number, name?: string | null) =>
+      index !== undefined && members[index] ? members[index].id : name ? idsByName[name] ?? null : null;
+    const resolvePayer = (index?: number) =>
+      snapshot.household.accountType === "family" && index !== undefined && members[index]?.role === "family"
+        ? members[index].id : null;
+    const nextEntries = snapshot.entries.map(item => ({
+      date: item.date,
+      type: item.type,
+      name: item.name,
+      category: item.category,
+      amount: item.amount,
+      regular: item.regular,
+      loanPaymentKey: item.loanPaymentKey,
+      recurringKey: item.recurringKey,
+      memberId: resolveOwner(item.ownerIndex, item.ownerName),
+      payerMemberId: resolvePayer(item.payerIndex),
+    }));
+    await replaceAllTransactions(profileId, nextEntries, loans
+      ? db => replaceLoans(profileId, loans, db)
+      : undefined, connection);
+    const storedEntries = await listTransactions(profileId, connection);
+    const ascending = [...storedEntries].sort((a, b) => a.id - b.id);
+    if (hasMemberWallets && connection) {
+      await anchorImportedMemberWallets(profileId, ascending[ascending.length - 1]?.id ?? 0, connection);
+    }
+    if (snapshot.household.walletBaselineCount != null) {
+      const included = ascending[snapshot.household.walletBaselineCount - 1];
+      await updateProfile(profileId, { walletAfterId: included?.id ?? 0 }, connection);
+    }
+    return { storedEntries, resolveOwner, resolvePayer };
+  };
+  const atomicLedger = hasMemberWallets || household.accountType === "family" && snapshot.entries.some(entry => entry.payerIndex !== undefined);
+  const { storedEntries, resolveOwner, resolvePayer } = atomicLedger
+    ? await withDatabaseTransaction(replaceLedger)
+    : await replaceLedger();
+
   if (snapshot.goals) {
     await mergeGoals(
-      profile.id,
+      profileId,
       snapshot.goals.map((goal) => ({
         id: goal.id,
         title: goal.title,
@@ -295,32 +318,34 @@ export async function pullCloudBudgetIntoSqlite(onApplied?: () => Promise<unknow
   }
   if (snapshot.chat) {
     await mergeChat(
-      profile.id,
+      profileId,
       snapshot.chat.topics ?? [],
       (snapshot.chat.messages ?? []).map((message) => ({
         ...message,
         plan: message.plan
           ? {
               ...message.plan,
-              memberId: message.plan.ownerName ? idsByName[message.plan.ownerName] ?? null : null,
+              memberId: resolveOwner(message.plan.ownerIndex, message.plan.ownerName),
+              payerMemberId: resolvePayer(message.plan.payerIndex),
             }
           : null,
       }))
     );
   }
   // Update visible data before downloading receipt images.
+  if (signal.aborted) return profile;
   await onApplied?.();
   if (snapshot.receipts?.some((item) => item.image)) {
     await migrateEmbeddedReceipts(
-      profile.id,
+      profileId,
       snapshot.receipts.filter((item): item is typeof item & { image: string } => Boolean(item.image))
     );
   }
   try {
-    await downloadRemoteReceipts(profile.id, storedEntries);
+    await downloadRemoteReceipts(profileId, storedEntries, signal);
   } catch {
     // stare API albo brak sieci: zostają lokalne / zmigrowane paragony
   }
-  lastApplied = { profileId: profile.id, auth, snapshot: signature };
-  return getProfile();
+  lastApplied = { profileId, auth, snapshot: signature };
+  return getProfileById(profileId);
 }

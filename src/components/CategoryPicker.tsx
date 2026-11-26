@@ -1,8 +1,9 @@
+import type { AppColors } from "../helpers/colors";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 import { TransactionType } from "../db/interfaces";
 import { categoriesFor } from "../helpers/categories";
 import { useTranslation } from "../i18n/messages";
@@ -25,8 +26,9 @@ export function CategoryTiles({ categories, value, onChange, label = "Kategoria"
   onChange: (category: string) => void;
   label?: string;
 }) {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill } = useAccent();
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{t(label)}</Text>
@@ -46,7 +48,7 @@ export function CategoryTiles({ categories, value, onChange, label = "Kategoria"
                 selected && { borderColor: accent, backgroundColor: surfaces.surfaceStrong },
               ]}
             >
-              <View style={[styles.iconWrap, { backgroundColor: selected ? accent : surfaces.surfaceStrong }]}>
+              <View style={[styles.iconWrap, { backgroundColor: selected ? accentFill : surfaces.surfaceStrong }]}>
                 <MaterialCommunityIcons
                   name={category.icon}
                   size={22}
@@ -67,14 +69,14 @@ export function CategoryTiles({ categories, value, onChange, label = "Kategoria"
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   wrap: {
     marginBottom: 14,
   },
   label: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginBottom: 10,
   },
   grid: {
@@ -104,7 +106,7 @@ const styles = StyleSheet.create({
   cardText: {
     fontFamily: "PoppinsRegular",
     fontSize: 12,
-    color: "#3d323c",
+    color: colors.secondary,
     textAlign: "center",
   },
   cardTextSelected: {

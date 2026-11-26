@@ -58,6 +58,7 @@ export type CloudFamilyPerson = {
   role: "family" | "employee";
   dailySaldo: number | null;
   salary: number | null;
+  walletBalance?: number | null;
   inviteCode: string | null;
   linked: boolean;
 };
@@ -75,4 +76,6 @@ export type CloudEntry = CloudRecurring & {
   regular: boolean;
   loanPaymentKey?: string;
   recurringKey?: string;
+  ownerIndex?: number;
+  payerIndex?: number;
 };

@@ -141,6 +141,16 @@ async function migrate(database: Database) {
   if (!entryColumns.some((column) => column.name === "member_id")) {
     await database.execAsync("ALTER TABLE entries ADD COLUMN member_id INTEGER NOT NULL DEFAULT 0");
   }
+  if (!entryColumns.some(column => column.name === "payer_member_id")) {
+    await database.execAsync("ALTER TABLE entries ADD COLUMN payer_member_id INTEGER");
+  }
+  const memberColumns = await database.getAllAsync<{ name: string }>("PRAGMA table_info(members)");
+  if (!memberColumns.some(column => column.name === "wallet_balance")) {
+    await database.execAsync("ALTER TABLE members ADD COLUMN wallet_balance REAL");
+  }
+  if (!memberColumns.some(column => column.name === "wallet_after_id")) {
+    await database.execAsync("ALTER TABLE members ADD COLUMN wallet_after_id INTEGER NOT NULL DEFAULT 0");
+  }
 
   await database.execAsync(`
     CREATE TABLE IF NOT EXISTS chat_topics (

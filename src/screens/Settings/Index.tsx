@@ -1,3 +1,4 @@
+import type { AppColors } from "../../helpers/colors";
 import { useTranslation } from "../../i18n/messages";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -7,7 +8,7 @@ import Constants from "expo-constants";
 import { useNavigation } from "@react-navigation/native";
 import { apiErrorMessage, useAuth } from "../../contexts/AuthContext";
 import { useProfile } from "../../contexts/ProfileContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { AccountType } from "../../db/interfaces";
 import { ACCOUNT_TYPES, getAccountTypeConfig } from "../../helpers/accountTypes";
 import { ACCENT_PALETTE } from "../../helpers/colors";
@@ -20,8 +21,9 @@ import {
 } from "../../helpers/support";
 
 const SettingsIndexScreen: React.FC = () => {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
-  const { accent, surfaces, setAccent } = useAccent();
+  const { accent, accentFill, brand, surfaces, appearancePreference, setAppearancePreference, setAccent } = useAccent();
   const navigation = useNavigation();
   const { user, household, cloudMembers, logout, createHousehold, profileHasCloud } = useAuth();
   const { profile, profiles, switchAccount, addAccount } = useProfile();
@@ -58,6 +60,24 @@ const SettingsIndexScreen: React.FC = () => {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <LanguagePicker />
+      <Text accessibilityRole="header" style={styles.appearanceTitle}>{t("Wygląd aplikacji")}</Text>
+      <View style={[styles.appearanceOptions, { backgroundColor: surfaces.surface }]}>
+        {([
+          ["system", "theme-light-dark", "Systemowy"],
+          ["light", "white-balance-sunny", "Jasny"],
+          ["dark", "weather-night", "Ciemny"],
+        ] as const).map(([value, icon, label]) => {
+          const selected = appearancePreference === value;
+          return (
+            <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+              onPress={() => setAppearancePreference(value)}
+              style={[styles.appearanceOption, selected && { backgroundColor: surfaces.surfaceStrong, borderColor: accent }]}>
+              <MaterialCommunityIcons name={icon} size={20} color={accent} />
+              <Text style={styles.appearanceLabel}>{t(label)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <Text style={styles.title}>{t("Chmura ·")}{" "}{activeType}</Text>
       {user ? (
       <Text style={styles.subtitle}>
@@ -67,7 +87,7 @@ const SettingsIndexScreen: React.FC = () => {
           : household?.accountType === "business"
             ? t("pracownik")
             : t("członek rodziny")}
-        {"\n"}{t("Sesja należy do aktywnego budżetu. Inne typy logujesz osobno po przełączeniu.")}
+        {"\n"}{t("Sesja należy do aktywnego budżetu. Kilka budżetów może korzystać z tego samego loginu.")}
       </Text>
       ) : (
       <Text style={styles.subtitle}>
@@ -84,7 +104,7 @@ const SettingsIndexScreen: React.FC = () => {
       ) : user?.role === "owner" && profile ? (
         <Button
           mode="contained"
-          buttonColor={accent}
+          buttonColor={accentFill}
           textColor="#fff"
           style={styles.logout}
           onPress={() => {
@@ -92,7 +112,7 @@ const SettingsIndexScreen: React.FC = () => {
               name: profile.name,
               accountType: profile.accountType,
             }).catch((error) => {
-              Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nie powiązano budżetu z chmurą.")));
+              Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nie powiązano budżetu z chmurą."), t));
             });
           }}
         >
@@ -104,7 +124,7 @@ const SettingsIndexScreen: React.FC = () => {
           {cloudMembers.map((member) => (
             <Text key={member.id} style={styles.memberLine}>
               {member.displayName} ({member.username})
-              {member.role === "owner" ? " · główne" : ""}
+              {member.role === "owner" ? ` · ${t("konto główne")}` : ""}
             </Text>
           ))}
         </View>
@@ -114,14 +134,14 @@ const SettingsIndexScreen: React.FC = () => {
         mode="outlined"
         textColor={accent}
         style={[styles.logout, { borderColor: accent }]}
-        onPress={() => void logout()}
+        onPress={() => void logout().catch(() => Alert.alert(t("Nie udało się wyczyścić zapisanej sesji. Spróbuj ponownie.")))}
       >
         {t("Wyloguj")}
       </Button>
       ) : (
       <Button
         mode="contained"
-        buttonColor={accent}
+        buttonColor={accentFill}
         textColor="#fff"
         style={styles.logout}
         onPress={() => navigation.navigate("Auth" as never)}
@@ -145,7 +165,7 @@ const SettingsIndexScreen: React.FC = () => {
                   onPress={() => {
                     if (existing) {
                       setAddingType(null);
-                      if (!selected) void switchAccount(existing.id);
+                      if (!selected) void switchAccount(existing.id).catch(() => Alert.alert(t("Nie udało się")));
                       return;
                     }
                     setAddingType(item.type);
@@ -156,7 +176,7 @@ const SettingsIndexScreen: React.FC = () => {
                     selected && { borderColor: accent, backgroundColor: surfaces.surfaceStrong },
                   ]}
                 >
-                  <View style={[styles.accountIcon, { backgroundColor: selected ? accent : surfaces.surfaceStrong }]}>
+                  <View style={[styles.accountIcon, { backgroundColor: selected ? accentFill : surfaces.surfaceStrong }]}>
                     <MaterialCommunityIcons name={item.icon} size={22} color={selected ? "#fff" : accent} />
                   </View>
                   <View style={styles.accountCopy}>
@@ -164,7 +184,7 @@ const SettingsIndexScreen: React.FC = () => {
                     <Text style={styles.accountMeta}>
                       {existing
                         ? `${selected ? t("Aktywne") : t("Przełącz")} · ${existing.name} · ${existing.currency} · ${
-                            t(cloudFlags[existing.id] ? t("chmura") : t("tylko telefon"))
+                            t(cloudFlags[existing.id] ? "chmura" : "tylko telefon")
                           }`
                         : t("Dodaj ten typ konta")}
                     </Text>
@@ -190,7 +210,7 @@ const SettingsIndexScreen: React.FC = () => {
       </Text>
       <View style={styles.grid}>
         {ACCENT_PALETTE.map((item) => {
-          const selected = item.hex === accent;
+          const selected = item.hex === brand;
           return (
             <Pressable
               key={item.hex}
@@ -210,8 +230,8 @@ const SettingsIndexScreen: React.FC = () => {
                   <MaterialCommunityIcons name="check" size={22} color="#fff" />
                 ) : null}
               </View>
-              <Text style={[styles.swatchLabel, selected && { color: item.hex, fontFamily: "MontserratSemiBold" }]}>
-                {item.label}
+              <Text style={[styles.swatchLabel, selected && { color: accent, fontFamily: "MontserratSemiBold" }]}>
+                {t(item.label)}
               </Text>
             </Pressable>
           );
@@ -224,8 +244,8 @@ const SettingsIndexScreen: React.FC = () => {
           onPress={() =>
             openUrl(
               supportMailto(
-                "Zgłoszenie uwagi — Budget Planner",
-                `Cześć,\n\nChcę zgłosić uwagę do Budget Planner (wersja ${version}):\n\n`
+                t("Zgłoszenie uwagi — Budget Planner"),
+                `${t("Cześć,")}\n\n${t("Chcę zgłosić uwagę do Budget Planner (wersja {version}):", { version })}\n\n`
               )
             )
           }
@@ -244,8 +264,8 @@ const SettingsIndexScreen: React.FC = () => {
           onPress={() =>
             openUrl(
               supportMailto(
-                "Pomysł na ulepszenie — Budget Planner",
-                `Cześć,\n\nMam pomysł na ulepszenie Budget Planner (wersja ${version}):\n\n`
+                t("Pomysł na ulepszenie — Budget Planner"),
+                `${t("Cześć,")}\n\n${t("Mam pomysł na ulepszenie Budget Planner (wersja {version}):", { version })}\n\n`
               )
             )
           }
@@ -296,6 +316,8 @@ const SettingsIndexScreen: React.FC = () => {
       {addingType && (
         <AddAccountModal
           accountType={addingType}
+          signedIn={Boolean(user)}
+          canLinkCloud={user?.role === "owner" && Boolean(household)}
           onClose={() => setAddingType(null)}
           onCreate={addAccount}
         />
@@ -304,24 +326,31 @@ const SettingsIndexScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
   },
   content: {
     padding: 20,
     paddingBottom: 140,
   },
+  appearanceTitle: { color: colors.text, fontFamily: "MontserratSemiBold", fontSize: 15, marginBottom: 8 },
+  appearanceOptions: { flexDirection: "row", gap: 5, padding: 4, borderRadius: 14, marginBottom: 22 },
+  appearanceOption: {
+    flex: 1, alignItems: "center", justifyContent: "center", gap: 4, minHeight: 58,
+    paddingVertical: 7, paddingHorizontal: 4, borderRadius: 10, borderWidth: 1, borderColor: "transparent",
+  },
+  appearanceLabel: { color: colors.text, fontFamily: "MontserratSemiBold", fontSize: 12, textAlign: "center" },
   title: {
     fontFamily: "MontserratSemiBold",
     fontSize: 22,
-    color: "#1f1220",
+    color: colors.text,
   },
   subtitle: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 6,
     marginBottom: 20,
     lineHeight: 20,
@@ -329,14 +358,14 @@ const styles = StyleSheet.create({
   meta: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
     marginTop: -12,
     marginBottom: 8,
   },
   e2eNote: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     lineHeight: 19,
     marginBottom: 12,
   },
@@ -347,7 +376,7 @@ const styles = StyleSheet.create({
   memberLine: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#5c5160",
+    color: colors.secondary,
   },
   logout: {
     borderRadius: 12,
@@ -385,12 +414,12 @@ const styles = StyleSheet.create({
   accountTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   accountMeta: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
   grid: {
@@ -412,12 +441,12 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   swatchSelected: {
-    borderColor: "#1f1220",
+    borderColor: colors.text,
   },
   swatchLabel: {
     fontFamily: "PoppinsRegular",
     fontSize: 12,
-    color: "#5c5160",
+    color: colors.secondary,
     marginTop: 8,
     textAlign: "center",
   },
@@ -431,7 +460,7 @@ const styles = StyleSheet.create({
   version: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     letterSpacing: 0.3,
   },
   aboutDivider: {
@@ -443,7 +472,7 @@ const styles = StyleSheet.create({
   credit: {
     fontFamily: "MontserratSemiBold",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
     textAlign: "center",
     lineHeight: 20,
   },

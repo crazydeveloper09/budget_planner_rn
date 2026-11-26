@@ -3,7 +3,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { encrypt, decrypt } from "../lib/crypto.js";
 import { publicE2e, publicHousehold, publicUser } from "../lib/public.js";
-import { signToken, verifyToken } from "../lib/tokens.js";
+import { signAccessToken, signToken, verifyToken } from "../lib/tokens.js";
 import { generateTotpSecret, verifyTotp } from "../lib/totp.js";
 import { Household } from "../models/Household.js";
 import { User } from "../models/User.js";
@@ -39,9 +39,13 @@ function normalizeEmail(value: unknown): string | null {
   return trimmed;
 }
 
-async function householdFor(user: InstanceType<typeof User>) {
-  if (!user.householdId) return null;
-  return Household.findById(user.householdId);
+async function householdFor(user: InstanceType<typeof User>, accountType: unknown) {
+  const primary = user.householdId ? await Household.findById(user.householdId) : null;
+  if (user.role !== "owner" || primary?.accountType === accountType) return primary;
+  if (accountType === "personal" || accountType === "family" || accountType === "business") {
+    return await Household.findOne({ ownerId: user._id, accountType, additionalBudget: true }) ?? primary;
+  }
+  return primary;
 }
 
 function totpPayload(username: string, secret: string, otpauthUrl: string, setupToken: string) {
@@ -209,19 +213,12 @@ router.post("/2fa/confirm", authLimit, async (req, res) => {
     }
     user.totpEnabled = true;
     await user.save();
-    const household = await householdFor(user);
-    const accessToken = signToken(
-      {
-        sub: String(user._id),
-        purpose: "access",
-        role: user.role,
-        householdId: user.householdId ? String(user.householdId) : null,
-      },
-      "30d"
-    );
+    const household = await householdFor(user, req.body?.accountType);
+    const householdId = household ? String(household._id) : null;
+    const accessToken = signAccessToken(user, householdId);
     res.json({
       accessToken,
-      user: publicUser(user),
+      user: publicUser(user, householdId),
       household: household ? publicHousehold(household, { includeInvite: user.role === "owner" }) : null,
       e2e: household ? publicE2e(household, user) : null,
     });
@@ -245,19 +242,12 @@ router.post("/2fa/verify", authLimit, async (req, res) => {
       res.status(401).json({ error: "Nieprawidłowy kod 2FA." });
       return;
     }
-    const household = await householdFor(user);
-    const accessToken = signToken(
-      {
-        sub: String(user._id),
-        purpose: "access",
-        role: user.role,
-        householdId: user.householdId ? String(user.householdId) : null,
-      },
-      "30d"
-    );
+    const household = await householdFor(user, req.body?.accountType);
+    const householdId = household ? String(household._id) : null;
+    const accessToken = signAccessToken(user, householdId);
     res.json({
       accessToken,
-      user: publicUser(user),
+      user: publicUser(user, householdId),
       household: household ? publicHousehold(household, { includeInvite: user.role === "owner" }) : null,
       e2e: household ? publicE2e(household, user) : null,
     });

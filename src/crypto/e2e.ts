@@ -27,6 +27,7 @@ export type BudgetPlaintext = {
     role: "family" | "employee";
     dailySaldo: number | null;
     salary: number | null;
+    walletBalance?: number | null;
   }>;
   entries: CloudEntry[];
   loans?: Loan[];

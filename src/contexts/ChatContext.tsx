@@ -100,6 +100,7 @@ export const ChatProvider: React.FC<{ children: React.ReactNode }> = ({ children
         amount: plan.amount,
         regular: false,
         memberId: plan.memberId,
+        payerMemberId: plan.payerMemberId,
       });
       const topic = topics.find((item) => item.id === topicId);
       try {

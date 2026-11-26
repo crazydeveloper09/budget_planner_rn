@@ -25,6 +25,7 @@ export interface User {
   walletAfterId: number;
   walletRecurringMonth: string | null;
   walletHistory?: WalletAdjustment[];
+  walletMembers?: MemberWallet[];
 }
 
 export type MemberRole = "family" | "employee";
@@ -36,9 +37,12 @@ export interface Member {
   role: MemberRole;
   dailySaldo: number | null;
   salary: number | null;
+  walletBalance?: number | null;
+  walletAfterId?: number;
 }
 
 export type NewMember = Omit<Member, "id" | "userId">;
+export type MemberWallet = Pick<Member, "id" | "role" | "walletBalance" | "walletAfterId">;
 
 export type TransactionType = "income" | "expense";
 
@@ -52,6 +56,7 @@ export interface Transaction {
   amount: number;
   regular: boolean;
   memberId: number | null;
+  payerMemberId?: number | null;
   loanPaymentKey?: string;
   recurringKey?: string;
 }
@@ -97,6 +102,9 @@ export type ChatPlan = {
   date: string;
   memberId: number | null;
   ownerName?: string | null;
+  payerMemberId?: number | null;
+  payerIndex?: number;
+  ownerIndex?: number;
 };
 
 export type ChatTopic = {

@@ -8,7 +8,10 @@ const db = {
  execAsync: async sql => sqlite.exec(sql),
  getAllAsync: async (sql, params = []) => sqlite.prepare(sql).all(...params),
  getFirstAsync: async (sql, params = []) => sqlite.prepare(sql).get(...params),
- runAsync: async (sql, params = []) => sqlite.prepare(sql).run(...params),
+ runAsync: async (sql, params = []) => {
+  const result = sqlite.prepare(sql).run(...params);
+  return { ...result, lastInsertRowId: Number(result.lastInsertRowid) };
+ },
  withTransactionAsync: async task => {
   sqlite.exec('BEGIN');
   try { await task(); sqlite.exec('COMMIT'); }
@@ -143,6 +146,56 @@ function load(file, mocks) {
  assert.equal((await transactions.listTransactions(1))[0].amount, 20);
  assert.equal(JSON.stringify((await profileDb.getProfileById(1)).walletHistory), stableHistory, 'Failed edit must roll back wallet history');
  await assert.rejects(transactions.updateTransaction(edited.id, edited, created.id), /Nie znaleziono/);
+ const memberDb = load('src/db/members.ts', {
+  './init': init, './profile': profileDb, './transactions': transactions, '../helpers/wallet': wallet, '../helpers/dates': dates,
+ });
+ const family = created.id;
+ const member = (name, walletBalance) => ({ name, role: 'family', dailySaldo: 10, salary: null, walletBalance });
+ const [ana, ola] = await Promise.all([
+  memberDb.addMemberWithWallet(family, member('Ana', 200)),
+  memberDb.addMemberWithWallet(family, member('Ola', 100)),
+ ]);
+ const expense = { date: '2026-11-06', type: 'expense', name: 'Groceries', category: 'Food', amount: 30, regular: false, memberId: null };
+ const purchase = await transactions.addTransaction(family, { ...expense, payerMemberId: ana.id });
+ const balances = async () => {
+  const people = await memberDb.listMembers(family);
+  const entries = await transactions.listTransactions(family);
+  const profile = await profileDb.getProfileById(family);
+  return [wallet.currentWallet({ ...profile, walletMembers: people }, entries), ...people.map(person => wallet.currentMemberWallet(person, entries))];
+ };
+ assert.deepEqual(await balances(), [270, 170, 100]);
+ assert.equal((await transactions.listTransactions(family))[0].payerMemberId, ana.id);
+ await memberDb.setFamilyWalletBalance(family, ana.id, 160); // The expense is now included in Ana's baseline.
+ await memberDb.setFamilyWalletBalance(family, ola.id, 100);
+ assert.deepEqual(await balances(), [260, 160, 100]);
+ await transactions.updateTransaction(purchase.id, { ...expense, payerMemberId: ola.id }, family);
+ assert.deepEqual(await balances(), [260, 190, 70]);
+ await transactions.removeTransaction(purchase.id, family);
+ assert.deepEqual(await balances(), [290, 190, 100]);
+ await transactions.removeTransaction(purchase.id, family);
+ assert.deepEqual(await balances(), [290, 190, 100]);
+ const boughtForAna = await transactions.addTransaction(family, { ...expense, memberId: ana.id, payerMemberId: ola.id });
+ assert.equal(boughtForAna.memberId, ana.id);
+ assert.equal(boughtForAna.payerMemberId, ola.id);
+ assert.deepEqual(await balances(), [260, 190, 70], 'Debit the payer even when the expense is for someone else');
+ const unassigned = await transactions.addTransaction(family, expense);
+ assert.deepEqual(await balances(), [260, 190, 70], 'A legacy unassigned expense must not introduce a shared wallet');
+ await transactions.updateTransaction(unassigned.id, { ...expense, payerMemberId: ana.id }, family);
+ assert.deepEqual(await balances(), [230, 160, 70], 'Assigning a legacy unallocated expense debits the chosen wallet');
+ await transactions.addTransaction(family, { ...expense, type: 'income', memberId: ola.id, amount: 25 });
+ assert.deepEqual(await balances(), [255, 160, 95]);
+ const dbWithFamily = await init.getDb();
+ await init.withDatabaseTransaction(connection => transactions.insertLoanExpense(connection, family, { ...expense, payerMemberId: ana.id }, 'family-loan-payment'));
+ assert.deepEqual(await balances(), [225, 130, 95], 'Family loan payments debit the selected payer');
+ assert.equal((await dbWithFamily.getFirstAsync('SELECT wallet_balance FROM users WHERE id = ?', [family])).wallet_balance, 123.45,
+  'Legacy aggregate remains stored without entering the new total');
+ db.runAsync = async (sql, params) => {
+  if (sql.startsWith('UPDATE users')) throw Error('simulated family wallet failure');
+  return originalRun(sql, params);
+ };
+ await assert.rejects(memberDb.setFamilyWalletBalance(family, ana.id, 999), /simulated family wallet failure/);
+ db.runAsync = originalRun;
+ assert.deepEqual(await balances(), [225, 130, 95]);
  console.log('Wallet corrections, deletion and edit deltas, audit history and rollback checks passed');
  sqlite.close();
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,0 +1,71 @@
+import { defineTranslations } from "../../i18n/catalog";
+
+export const settingsTranslations = defineTranslations(`
+Dopisz do aktualnego konta w chmurze|Link to the current cloud account|Mit dem aktuellen Cloud-Konto verknüpfen|Associer au compte cloud actuel|Collega all’account cloud attuale|Vincular a la cuenta actual en la nube|Lidhe me llogarinë aktuale në re
+Hasło do aktualnego konta w chmurze|Current cloud account password|Passwort des aktuellen Cloud-Kontos|Mot de passe du compte cloud actuel|Password dell’account cloud attuale|Contraseña de la cuenta actual en la nube|Fjalëkalimi i llogarisë aktuale në re
+Nieprawidłowe hasło do konta w chmurze.|Incorrect cloud account password.|Falsches Passwort für das Cloud-Konto.|Mot de passe du compte cloud incorrect.|Password dell’account cloud errata.|Contraseña incorrecta de la cuenta en la nube.|Fjalëkalimi i llogarisë në re nuk është i saktë.
+Sprawdź nazwę budżetu i hasło do konta w chmurze.|Check the budget name and cloud account password.|Prüfe den Budgetnamen und das Passwort für das Cloud-Konto.|Vérifie le nom du budget et le mot de passe du compte cloud.|Controlla il nome del budget e la password dell’account cloud.|Comprueba el nombre del presupuesto y la contraseña de la cuenta en la nube.|Kontrollo emrin e buxhetit dhe fjalëkalimin e llogarisë në re.
+Sesja należy do aktywnego budżetu. Kilka budżetów może korzystać z tego samego loginu.|The session belongs to the active budget. Multiple budgets can use the same login.|Die Sitzung gehört zum aktiven Budget. Mehrere Budgets können dieselbe Anmeldung nutzen.|La session correspond au budget actif. Plusieurs budgets peuvent utiliser le même identifiant.|La sessione appartiene al budget attivo. Più budget possono usare lo stesso account.|La sesión corresponde al presupuesto activo. Varios presupuestos pueden usar la misma cuenta.|Sesioni i përket buxhetit aktiv. Disa buxhete mund të përdorin të njëjtën hyrje.
+Nowy budżet otworzy się bez zalogowanej chmury. Możesz zalogować go osobno.|The new budget opens signed out. You can sign in separately.|Das neue Budget wird abgemeldet geöffnet. Du kannst dich separat anmelden.|Le nouveau budget s’ouvre sans connexion. Vous pouvez vous connecter séparément.|Il nuovo budget si apre senza accesso. Puoi accedere separatamente.|El nuevo presupuesto se abre sin sesión. Puedes iniciar sesión por separado.|Buxheti i ri hapet pa hyrë. Mund të hysh veçmas.
+Nie udało się wyczyścić zapisanej sesji. Spróbuj ponownie.|Could not clear the saved session. Try again.|Die gespeicherte Sitzung konnte nicht gelöscht werden. Versuche es erneut.|Impossible d’effacer la session enregistrée. Réessayez.|Impossibile eliminare la sessione salvata. Riprova.|No se pudo borrar la sesión guardada. Inténtalo de nuevo.|Sesioni i ruajtur nuk u fshi. Provo përsëri.
+Zaloguj się z budżetu tego samego typu co konto w chmurze.|Sign in from a budget of the same type as the cloud account.|Melde dich über ein Budget desselben Typs wie das Cloud-Konto an.|Connectez-vous depuis un budget du même type que le compte cloud.|Accedi da un budget dello stesso tipo dell’account cloud.|Inicia sesión desde un presupuesto del mismo tipo que la cuenta en la nube.|Hyr nga një buxhet i të njëjtit lloj si llogaria në re.
+Ten budżet jest już powiązany z innym kontem w chmurze.|This budget is already linked to another cloud account.|Dieses Budget ist bereits mit einem anderen Cloud-Konto verknüpft.|Ce budget est déjà lié à un autre compte cloud.|Questo budget è già collegato a un altro account cloud.|Este presupuesto ya está vinculado a otra cuenta en la nube.|Ky buxhet është tashmë i lidhur me një llogari tjetër në re.
+Wygląd aplikacji|App appearance|Erscheinungsbild|Apparence de l’application|Aspetto dell’app|Apariencia de la app|Pamja e aplikacionit
+Systemowy|System|System|Système|Sistema|Sistema|Sistemi
+Jasny|Light|Hell|Clair|Chiaro|Claro|I çelët
+Ciemny|Dark|Dunkel|Sombre|Scuro|Oscuro|I errët
+Fiolet|Purple|Violett|Violet|Viola|Morado|Vjollcë
+Malina|Raspberry|Himbeere|Framboise|Lampone|Frambuesa|Mjedër
+Róż|Pink|Rosa|Rose|Rosa|Rosa|Rozë
+Koral|Coral|Koralle|Corail|Corallo|Coral|Koral
+Karmel|Caramel|Karamell|Caramel|Caramello|Caramelo|Karamel
+Cynamon|Cinnamon|Zimt|Cannelle|Cannella|Canela|Kanellë
+Szałwia|Sage|Salbei|Sauge|Salvia|Salvia|Sherebelë
+Mięta|Mint|Minze|Menthe|Menta|Menta|Nenexhik
+Granat|Navy|Marineblau|Bleu marine|Blu navy|Azul marino|Blu e errët
+Błękit|Sky blue|Himmelblau|Bleu ciel|Azzurro|Azul cielo|Blu qielli
+Śliwka|Plum|Pflaume|Prune|Prugna|Ciruela|Kumbull
+Pudrowy|Dusty pink|Altrosa|Rose poudré|Rosa cipria|Rosa empolvado|Rozë e zbehtë
+Typ konta|Account type|Kontotyp|Type de compte|Tipo di conto|Tipo de cuenta|Lloji i llogarisë
+Saldo początkowe|Starting balance|Anfangssaldo|Solde initial|Saldo iniziale|Saldo inicial|Gjendja fillestare
+Utwórz i przełącz|Create and switch|Erstellen und wechseln|Créer et ouvrir|Crea e passa al conto|Crear y cambiar|Krijo dhe kalo
+Tworzenie konta…|Creating account…|Konto wird erstellt…|Création du compte…|Creazione del conto…|Creando la cuenta…|Duke krijuar llogarinë…
+Wpisz co najmniej 2 znaki.|Enter at least 2 characters.|Gib mindestens 2 Zeichen ein.|Saisissez au moins 2 caractères.|Inserisci almeno 2 caratteri.|Introduce al menos 2 caracteres.|Shkruaj të paktën 2 karaktere.
+Wpisz kwotę równą zero lub większą.|Enter an amount of zero or more.|Gib einen Betrag ab null ein.|Saisissez un montant supérieur ou égal à zéro.|Inserisci un importo pari o superiore a zero.|Introduce un importe igual o superior a cero.|Shkruaj një shumë zero ose më të madhe.
+Wpisz dostępne środki. Możesz zacząć od zera.|Enter the amount available. You can start at zero.|Gib den verfügbaren Betrag ein. Du kannst bei null beginnen.|Saisissez vos fonds disponibles. Vous pouvez partir de zéro.|Inserisci i fondi disponibili. Puoi partire da zero.|Introduce los fondos disponibles. Puedes empezar desde cero.|Shkruaj fondet në dispozicion. Mund të nisësh nga zero.
+Nie udało się utworzyć konta. Spróbuj ponownie.|Could not create the account. Try again.|Das Konto konnte nicht erstellt werden. Versuche es erneut.|Impossible de créer le compte. Réessayez.|Impossibile creare il conto. Riprova.|No se pudo crear la cuenta. Inténtalo de nuevo.|Llogaria nuk u krijua. Provo përsëri.
+Dodaj ten typ konta|Add this account type|Diesen Kontotyp hinzufügen|Ajouter ce type de compte|Aggiungi questo tipo di conto|Añadir este tipo de cuenta|Shto këtë lloj llogarie
+Aktywne|Active|Aktiv|Actif|Attivo|Activa|Aktive
+Przełącz|Switch|Wechseln|Changer|Passa al conto|Cambiar|Kalo
+Chmura ·|Cloud ·|Cloud ·|Cloud ·|Cloud ·|Nube ·|Reja ·
+Wyloguj|Sign out|Abmelden|Se déconnecter|Esci|Cerrar sesión|Dil
+Zaloguj się / załóż konto|Sign in / create an account|Anmelden / Konto erstellen|Se connecter / créer un compte|Accedi / crea un account|Iniciar sesión / crear una cuenta|Hyr / krijo llogari
+Powiąż budżet z chmurą|Link budget to the cloud|Budget mit der Cloud verbinden|Associer le budget au cloud|Collega il budget al cloud|Vincular presupuesto a la nube|Lidh buxhetin me renë
+Kolor aplikacji|App color|App-Farbe|Couleur de l’application|Colore dell’app|Color de la app|Ngjyra e aplikacionit
+Pomoc i informacje|Help and information|Hilfe und Informationen|Aide et informations|Aiuto e informazioni|Ayuda e información|Ndihmë dhe informacion
+Zgłoś uwagę|Report an issue|Problem melden|Signaler un problème|Segnala un problema|Informar de un problema|Raporto një problem
+Napisz, jeśli coś nie działa|Tell us if something is broken|Sag uns, wenn etwas nicht funktioniert|Prévenez-nous si quelque chose ne fonctionne pas|Scrivici se qualcosa non funziona|Avísanos si algo no funciona|Na shkruaj nëse diçka nuk funksionon
+Pomysł na ulepszenie|Suggest an improvement|Verbesserung vorschlagen|Suggérer une amélioration|Suggerisci un miglioramento|Sugerir una mejora|Sugjero një përmirësim
+Napisz, czego brakuje|Tell us what’s missing|Sag uns, was fehlt|Dites-nous ce qui manque|Dicci cosa manca|Dinos qué falta|Na trego çfarë mungon
+Jak przetwarzamy dane|How we process data|Wie wir Daten verarbeiten|Comment nous traitons les données|Come trattiamo i dati|Cómo tratamos los datos|Si i përpunojmë të dhënat
+Postaw kawę|Buy me a coffee|Spendiere mir einen Kaffee|Offrez-moi un café|Offrimi un caffè|Invítame a un café|Më qeras me një kafe
+Wersja|Version|Version|Version|Versione|Versión|Versioni
+Stworzone z ❤️ przez|Made with ❤️ by|Mit ❤️ erstellt von|Créé avec ❤️ par|Creato con ❤️ da|Creado con ❤️ por|Krijuar me ❤️ nga
+Sesja należy do aktywnego budżetu. Inne typy logujesz osobno po przełączeniu.|This session belongs to the active budget. Switch budgets to sign in to another account type.|Diese Sitzung gehört zum aktiven Budget. Wechsle das Budget, um dich für einen anderen Kontotyp anzumelden.|Cette session est liée au budget actif. Changez de budget pour vous connecter avec un autre type de compte.|Questa sessione appartiene al budget attivo. Cambia budget per accedere con un altro tipo di conto.|Esta sesión corresponde al presupuesto activo. Cambia de presupuesto para iniciar sesión con otro tipo de cuenta.|Ky sesion i përket buxhetit aktiv. Ndërro buxhetin për të hyrë në një lloj tjetër llogarie.
+To konto nie jest jeszcze w chmurze. Zaloguj się albo załóż nowe — synchronizacja dotyczy tylko aktywnego typu.|This account isn’t in the cloud yet. Sign in or register to sync the active account type.|Dieses Konto ist noch nicht in der Cloud. Melde dich an oder registriere dich, um den aktiven Kontotyp zu synchronisieren.|Ce compte n’est pas encore dans le cloud. Connectez-vous ou inscrivez-vous pour synchroniser le type de compte actif.|Questo conto non è ancora nel cloud. Accedi o registrati per sincronizzare il tipo di conto attivo.|Esta cuenta aún no está en la nube. Inicia sesión o regístrate para sincronizar el tipo de cuenta activo.|Kjo llogari nuk është ende në re. Hyr ose regjistrohu për të sinkronizuar llojin aktiv të llogarisë.
+Budżet w chmurze jest szyfrowany na telefonie (E2E). Serwer przechowuje tylko szyfrogram — bez kwot i nazw wpisów.|Your cloud budget is encrypted on your phone (E2E). The server only stores encrypted data.|Dein Cloud-Budget wird auf deinem Telefon verschlüsselt (E2E). Der Server speichert nur verschlüsselte Daten.|Votre budget cloud est chiffré sur votre téléphone (E2E). Le serveur conserve uniquement les données chiffrées.|Il budget nel cloud viene cifrato sul telefono (E2E). Il server conserva solo i dati cifrati.|Tu presupuesto en la nube se cifra en el teléfono (E2E). El servidor solo guarda los datos cifrados.|Buxheti në re enkriptohet në telefon (E2E). Serveri ruan vetëm të dhëna të enkriptuara.
+Każdy typ to osobny budżet. Po przełączeniu możesz zalogować albo zarejestrować chmurę właśnie dla niego.|Each type has a separate budget. Switch to it to sign in or register for cloud sync.|Jeder Typ hat ein eigenes Budget. Wechsle dorthin, um dich für die Cloud-Synchronisierung anzumelden oder zu registrieren.|Chaque type a son propre budget. Sélectionnez-le pour vous connecter ou vous inscrire à la synchronisation cloud.|Ogni tipo ha un budget separato. Passa al conto per accedere o registrarti alla sincronizzazione cloud.|Cada tipo tiene su propio presupuesto. Cámbiate a él para iniciar sesión o registrarte en la sincronización con la nube.|Çdo lloj ka buxhet të veçantë. Kalo tek ai për të hyrë ose për t’u regjistruar për sinkronizimin në re.
+Wybierz główny kolor. Zmieni się nagłówek, przyciski i akcenty w całej apce.|Choose a color for headers, buttons and accents throughout the app.|Wähle eine Farbe für Kopfzeilen, Schaltflächen und Akzente in der App.|Choisissez une couleur pour les en-têtes, les boutons et les accents dans l’application.|Scegli un colore per intestazioni, pulsanti e accenti nell’app.|Elige un color para encabezados, botones y detalles en toda la app.|Zgjidh një ngjyrë për titujt, butonat dhe elementet dalluese në aplikacion.
+konto główne|main account|Hauptkonto|compte principal|conto principale|cuenta principal|llogaria kryesore
+pracownik|employee|Mitarbeiter|employé|dipendente|empleado|punonjës
+członek rodziny|family member|Familienmitglied|membre de la famille|familiare|familiar|anëtar i familjes
+chmura|cloud|Cloud|cloud|cloud|nube|re
+tylko telefon|on this phone only|nur auf diesem Telefon|sur ce téléphone uniquement|solo su questo telefono|solo en este teléfono|vetëm në këtë telefon
+Nie udało się otworzyć|Could not open|Öffnen fehlgeschlagen|Impossible d’ouvrir|Impossibile aprire|No se pudo abrir|Nuk u hap
+Nie powiązano budżetu z chmurą.|The budget could not be linked to the cloud.|Das Budget konnte nicht mit der Cloud verbunden werden.|Impossible d’associer le budget au cloud.|Impossibile collegare il budget al cloud.|No se pudo vincular el presupuesto a la nube.|Buxheti nuk u lidh me renë.
+Zgłoszenie uwagi — Budget Planner|Feedback — Budget Planner|Feedback — Budget Planner|Remarque — Budget Planner|Segnalazione — Budget Planner|Comentario — Budget Planner|Vërejtje — Budget Planner
+Pomysł na ulepszenie — Budget Planner|Suggestion — Budget Planner|Verbesserungsvorschlag — Budget Planner|Suggestion — Budget Planner|Suggerimento — Budget Planner|Sugerencia — Budget Planner|Sugjerim — Budget Planner
+Chcę zgłosić uwagę do Budget Planner (wersja {version}):|I’d like to share feedback about Budget Planner (version {version}):|Ich möchte Feedback zu Budget Planner geben (Version {version}):|Je souhaite transmettre une remarque sur Budget Planner (version {version}) :|Vorrei inviare una segnalazione su Budget Planner (versione {version}):|Quiero enviar un comentario sobre Budget Planner (versión {version}):|Dua të jap një vërejtje për Budget Planner (versioni {version}):
+Mam pomysł na ulepszenie Budget Planner (wersja {version}):|I have a suggestion for Budget Planner (version {version}):|Ich habe einen Verbesserungsvorschlag für Budget Planner (Version {version}):|J’ai une suggestion pour Budget Planner (version {version}) :|Ho un suggerimento per Budget Planner (versione {version}):|Tengo una sugerencia para Budget Planner (versión {version}):|Kam një sugjerim për Budget Planner (versioni {version}):
+Cześć,|Hello,|Hallo,|Bonjour,|Ciao,|Hola,|Përshëndetje,
+`);

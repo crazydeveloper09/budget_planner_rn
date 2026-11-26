@@ -1,6 +1,7 @@
+import { accessHouseholdId } from "./accessHousehold.js";
 import type { Server } from "socket.io";
 import { User } from "../models/User.js";
-import { verifyToken } from "./tokens.js";
+import { verifyAccessToken } from "./tokens.js";
 
 let io: Server | null = null;
 
@@ -9,13 +10,13 @@ export function attachRealtime(server: Server) {
   io.use(async (socket, next) => {
     const token = typeof socket.handshake.auth?.token === "string" ? socket.handshake.auth.token : "";
     try {
-      const payload = verifyToken(token, "access");
+      const payload = verifyAccessToken(token);
       const user = await User.findById(payload.sub);
       if (!user?.totpEnabled) {
         next(new Error("unauthorized"));
         return;
       }
-      socket.data.householdId = user.householdId ? String(user.householdId) : null;
+      socket.data.householdId = await accessHouseholdId(user, payload.householdId);
       next();
     } catch {
       next(new Error("unauthorized"));

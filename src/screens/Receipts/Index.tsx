@@ -1,3 +1,4 @@
+import type { AppColors } from "../../helpers/colors";
 import { useLanguage } from "../../i18n/language";
 import { useTranslation } from "../../i18n/messages";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -8,7 +9,7 @@ import { Alert, FlatList, Image, Pressable, ScrollView, StyleSheet, View } from 
 import { Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFinance } from "../../contexts/FinanceContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import ReceiptPreviewModal from "../../components/ReceiptPreviewModal";
 import EditEntryModal from "../../components/EditEntryModal";
 import { useProfile } from "../../contexts/ProfileContext";
@@ -37,10 +38,11 @@ function monthLabel(key: string, locale: string) {
 }
 
 const ReceiptsIndexScreen: React.FC = () => {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { formatMoney } = useMoney();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill } = useAccent();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
   const keyboardVisible = useKeyboardVisible();
@@ -210,7 +212,7 @@ const ReceiptsIndexScreen: React.FC = () => {
         />
       )}
 
-      {!keyboardVisible ? <Pressable accessibilityRole="button" accessibilityLabel={t("Dodaj paragon")} onPress={() => setAdding(true)} style={[styles.fab, { backgroundColor: accent, bottom: menuClearance + 20 }]}>
+      {!keyboardVisible ? <Pressable accessibilityRole="button" accessibilityLabel={t("Dodaj paragon")} onPress={() => setAdding(true)} style={[styles.fab, { backgroundColor: accentFill, bottom: menuClearance + 20 }]}>
         <MaterialCommunityIcons name="plus" size={28} color="#fff" />
       </Pressable> : null}
 
@@ -236,16 +238,16 @@ const ReceiptsIndexScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   editButton: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, paddingHorizontal: 10 },
-  root: { flex: 1, backgroundColor: "#fff" },
+  root: { flex: 1, backgroundColor: colors.background },
   toolbar: {
     paddingHorizontal: 12,
     paddingTop: 8,
     paddingBottom: 4,
   },
   search: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.input,
     marginBottom: 8,
   },
   chips: {
@@ -262,13 +264,13 @@ const styles = StyleSheet.create({
   chipText: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
   },
   emptyWrap: { padding: 20 },
   empty: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#6b5f6a",
+    color: colors.muted,
     lineHeight: 20,
     padding: 20,
   },
@@ -295,12 +297,12 @@ const styles = StyleSheet.create({
   image: {
     width: "100%",
     height: 150,
-    backgroundColor: "#eadfe6",
+    backgroundColor: colors.divider,
   },
   cardTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 14,
-    color: "#1f1220",
+    color: colors.text,
     marginTop: 8,
     paddingHorizontal: 10,
   },

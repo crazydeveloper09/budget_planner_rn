@@ -1,19 +1,22 @@
+import type { AppColors } from "../helpers/colors";
 import { useTranslation } from "../i18n/messages";
 import React, { useState } from "react";
 import { Alert, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 import { CloudFamilyPerson } from "../api/types";
 import { AccountType, NewMember } from "../db/interfaces";
-import { parseAmount } from "../helpers/money";
+import { parseAmount, parseWalletAmount } from "../helpers/money";
 import { useMoney } from "../helpers/useMoney";
 
 type PeopleEditorProps = {
   accountType: Extract<AccountType, "family" | "business">;
   currency?: string;
-  people: NewMember[];
+  people: (NewMember & { id?: number })[];
   onAdd: (person: NewMember) => void;
+  walletBalances?: readonly (number | null)[];
+  onUpdateWalletBalance?: (id: number, amount: number) => Promise<void>;
   onUpdateDailySaldo?: (index: number, amount: number) => Promise<void>;
   onRemove: (index: number) => void;
   collapseForm?: boolean;
@@ -29,6 +32,8 @@ export default function PeopleEditor({
   people,
   onAdd,
   onRemove,
+  walletBalances,
+  onUpdateWalletBalance,
   onUpdateDailySaldo,
   collapseForm = false,
   readOnly = false,
@@ -36,16 +41,18 @@ export default function PeopleEditor({
   inviteInfo = [],
   onInvite,
 }: PeopleEditorProps) {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { formatMoney } = useMoney(currency);
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill, colors } = useAccent();
   const isFamily = accountType === "family";
   const [formOpen, setFormOpen] = useState(!collapseForm);
   const [name, setName] = useState("");
   const [dailySaldo, setDailySaldo] = useState("");
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
-  const [limitDraft, setLimitDraft] = useState("");
-  const [savingLimit, setSavingLimit] = useState(false);
+  const [editor, setEditor] = useState<{ index: number; name: string; memberId?: number; wallet: boolean } | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [walletDraft, setWalletDraft] = useState("");
   const [salary, setSalary] = useState("");
 
   const title = isFamily ? t("Członkowie rodziny") : t("Pracownicy");
@@ -58,6 +65,7 @@ export default function PeopleEditor({
     setName("");
     setDailySaldo("");
     setSalary("");
+    setWalletDraft("");
   };
 
   const submit = () => {
@@ -72,6 +80,7 @@ export default function PeopleEditor({
         role: "family",
         dailySaldo: saldo,
         salary: null,
+        walletBalance: parseWalletAmount(walletDraft),
       });
     } else {
       const pay = parseAmount(salary);
@@ -91,28 +100,41 @@ export default function PeopleEditor({
   };
 
   const canAdd = isFamily
-    ? name.trim().length > 1 && parseAmount(dailySaldo) !== null
+    ? name.trim().length > 1 && parseAmount(dailySaldo) !== null && (!walletDraft.trim() || parseWalletAmount(walletDraft) !== null)
     : name.trim().length > 1 && parseAmount(salary) !== null;
+
+  const openEditor = (index: number, value: number | null, wallet: boolean) => {
+    const person = people[index];
+    if (!person) return;
+    setEditor({ index, name: person.name, memberId: person.id, wallet });
+    setEditDraft(value == null ? "" : String(value).replace(".", ","));
+  };
+  const editAmount = editor?.wallet ? parseWalletAmount(editDraft) : parseAmount(editDraft);
+  const editLabel = t(editor?.wallet ? "Saldo osobiste" : "Dzienny limit");
 
   return (
     <View>
-      <Modal visible={editingIndex !== null && !readOnly} transparent animationType="fade" onRequestClose={() => { if (!savingLimit) setEditingIndex(null); }}>
+      <Modal visible={editor !== null && !readOnly} transparent animationType="fade" onRequestClose={() => { if (!savingEdit) setEditor(null); }}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: surfaces.surface }]}>
-            <Text style={styles.sectionTitle}>{t("Dzienny limit:")}{" "}{editingIndex == null ? "" : people[editingIndex]?.name}</Text>
-            <TextInput mode="outlined" label={t("Dzienny limit")} value={limitDraft} onChangeText={setLimitDraft} keyboardType="decimal-pad" disabled={savingLimit} style={styles.input} />
-            <Button mode="contained" buttonColor={accent} loading={savingLimit} disabled={savingLimit || parseAmount(limitDraft) === null} onPress={async () => {
-              const amount = parseAmount(limitDraft);
-              if (editingIndex == null || amount == null || !onUpdateDailySaldo) return;
-              setSavingLimit(true);
-              try {
-                await onUpdateDailySaldo(editingIndex, amount);
-                setEditingIndex(null);
-              } catch {
-                Alert.alert("Nie zapisano limitu", "Spróbuj ponownie.");
-              } finally { setSavingLimit(false); }
-            }}>{t("Zapisz limit")}</Button>
-            <Button disabled={savingLimit} onPress={() => setEditingIndex(null)}>{t("Anuluj")}</Button>
+          <View accessibilityViewIsModal style={[styles.modalCard, { backgroundColor: surfaces.surface }]}>
+            <Text style={styles.sectionTitle}>{editLabel} · {editor?.name}</Text>
+            <TextInput mode="outlined" label={editLabel} value={editDraft} onChangeText={setEditDraft}
+              keyboardType={editor?.wallet ? "numbers-and-punctuation" : "decimal-pad"} disabled={savingEdit} style={styles.input} />
+            <Button mode="contained" buttonColor={accentFill} textColor="#fff" loading={savingEdit}
+              disabled={savingEdit || editAmount === null} onPress={async () => {
+                if (!editor || editAmount == null || savingEdit) return;
+                const save = editor.wallet ? onUpdateWalletBalance : onUpdateDailySaldo;
+                const target = editor.wallet ? editor.memberId : editor.index;
+                if (!save || target == null) return;
+                setSavingEdit(true);
+                try {
+                  await save(target, editAmount);
+                  setEditor(null);
+                } catch {
+                  Alert.alert(t(editor.wallet ? "Nie zapisano salda" : "Nie zapisano limitu"), t("Spróbuj ponownie."));
+                } finally { setSavingEdit(false); }
+              }}>{t("Zapisz")}</Button>
+            <Button disabled={savingEdit} onPress={() => setEditor(null)}>{t("Anuluj")}</Button>
           </View>
         </View>
       </Modal>
@@ -133,36 +155,41 @@ export default function PeopleEditor({
       <TextInput
         mode="outlined"
         label={t("Imię")}
-        placeholder="np. Kasia"
+        placeholder={t("np. {example}", { example: "Kasia" })}
         value={name}
         onChangeText={setName}
         autoCapitalize="words"
         style={styles.input}
-        outlineColor="#d7c8d3"
+        outlineColor={colors.outline}
         activeOutlineColor={accent}
       />
       {isFamily ? (
+        <>
         <TextInput
           mode="outlined"
           label={t("Dzienny limit")}
-          placeholder="np. 150"
+          placeholder={t("np. {example}", { example: "150" })}
           value={dailySaldo}
           onChangeText={setDailySaldo}
           keyboardType="decimal-pad"
           style={styles.input}
-          outlineColor="#d7c8d3"
+          outlineColor={colors.outline}
           activeOutlineColor={accent}
         />
+        <TextInput mode="outlined" label={t("Saldo osobiste (opcjonalnie)")} value={walletDraft}
+          onChangeText={setWalletDraft} keyboardType="numbers-and-punctuation" style={styles.input}
+          outlineColor={colors.outline} activeOutlineColor={accent} />
+        </>
       ) : (
         <TextInput
           mode="outlined"
           label={t("Wypłata")}
-          placeholder="np. 6800"
+          placeholder={t("np. {example}", { example: "6800" })}
           value={salary}
           onChangeText={setSalary}
           keyboardType="decimal-pad"
           style={styles.input}
-          outlineColor="#d7c8d3"
+          outlineColor={colors.outline}
           activeOutlineColor={accent}
         />
       )}
@@ -183,6 +210,7 @@ export default function PeopleEditor({
       ) : (
         <View style={styles.list}>
           {people.map((person, index) => {
+            const balance = walletBalances ? walletBalances[index] : person.walletBalance;
             const cloud = inviteInfo.find((item) => item.name === person.name);
             return (
             <View key={`${person.name}-${index}`} style={[styles.row, { backgroundColor: surfaces.surface, borderColor: surfaces.border }]}>
@@ -199,6 +227,11 @@ export default function PeopleEditor({
                     {cloud?.linked ? " · ma konto" : cloud?.inviteCode ? ` · kod ${cloud.inviteCode}` : ""}
                   </Text>
                 )}
+                {isFamily ? (
+                  <Text style={styles.personMeta}>{t("Saldo osobiste: {amount}", {
+                    amount: balance == null ? t("Nie ustawiono") : formatMoney(balance),
+                  })}</Text>
+                ) : null}
               </View>
               {canInvite && !cloud?.linked ? (
                 <Pressable onPress={() => onInvite?.(person.name)} hitSlop={8}>
@@ -206,13 +239,19 @@ export default function PeopleEditor({
                 </Pressable>
               ) : null}
               {isFamily && !readOnly && onUpdateDailySaldo ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={"Edytuj dzienny limit: " + person.name} onPress={() => { setEditingIndex(index); setLimitDraft(String(person.dailySaldo ?? 0).replace(".", ",")); }} hitSlop={8}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Edytuj dzienny limit: {name}", { name: person.name })} onPress={() => openEditor(index, person.dailySaldo ?? 0, false)} hitSlop={8}>
                   <MaterialCommunityIcons name="pencil-outline" size={22} color={accent} />
+                </Pressable>
+              ) : null}
+              {isFamily && !readOnly && onUpdateWalletBalance ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={t("Edytuj saldo osobiste: {name}", { name: person.name })}
+                  onPress={() => openEditor(index, balance ?? null, true)} hitSlop={8}>
+                  <MaterialCommunityIcons name="wallet-outline" size={22} color={accent} />
                 </Pressable>
               ) : null}
               {readOnly ? null : (
               <Pressable onPress={() => onRemove(index)} hitSlop={8}>
-                <MaterialCommunityIcons name="close-circle" size={22} color="#9a8a96" />
+                <MaterialCommunityIcons name="close-circle" size={22} color={colors.iconMuted} />
               </Pressable>
               )}
             </View>
@@ -224,8 +263,8 @@ export default function PeopleEditor({
   );
 }
 
-const styles = StyleSheet.create({
-  modalBackdrop: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "rgba(0,0,0,0.4)" },
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  modalBackdrop: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: colors.overlay },
   modalCard: { borderRadius: 20, padding: 24, gap: 16 },
   sectionHeader: {
     flexDirection: "row",
@@ -236,12 +275,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 18,
-    color: "#1f1220",
+    color: colors.text,
     flex: 1,
     marginRight: 12,
   },
   input: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.input,
     marginBottom: 12,
   },
   addButton: {
@@ -250,7 +289,7 @@ const styles = StyleSheet.create({
   },
   empty: {
     fontFamily: "PoppinsRegular",
-    color: "#6b5f6a",
+    color: colors.muted,
     fontSize: 14,
   },
   list: {
@@ -261,10 +300,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     borderWidth: 1,
-    borderColor: "#eadfe6",
+    borderColor: colors.divider,
     borderRadius: 14,
     padding: 12,
-    backgroundColor: "#fdf8fb",
+    backgroundColor: colors.neutralSurface,
   },
   rowCopy: {
     flex: 1,
@@ -272,12 +311,12 @@ const styles = StyleSheet.create({
   personName: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   personMeta: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
 });

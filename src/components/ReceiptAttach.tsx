@@ -1,10 +1,11 @@
+import type { AppColors } from "../helpers/colors";
 import { useTranslation } from "../i18n/messages";
 import React from "react";
 import { Alert, Image, Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { persistReceiptFromPicker, pickReceiptImage } from "../helpers/receiptFiles";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 
 type ReceiptAttachProps = {
   uris: string[];
@@ -12,8 +13,9 @@ type ReceiptAttachProps = {
 };
 
 const ReceiptAttach: React.FC<ReceiptAttachProps> = ({ uris, onChange }) => {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors } = useAccent();
 
   const add = async () => {
     try {
@@ -23,7 +25,7 @@ const ReceiptAttach: React.FC<ReceiptAttachProps> = ({ uris, onChange }) => {
       onChange([...uris, stored.uri]);
     } catch (error) {
       console.error(error);
-      Alert.alert("Paragon", "Nie udało się dodać zdjęcia. Spróbuj ponownie.");
+      Alert.alert(t("Paragon"), t("Nie udało się dodać zdjęcia. Spróbuj ponownie."));
     }
   };
 
@@ -46,7 +48,7 @@ const ReceiptAttach: React.FC<ReceiptAttachProps> = ({ uris, onChange }) => {
                 style={styles.remove}
                 hitSlop={8}
               >
-                <MaterialCommunityIcons name="close-circle" size={20} color="#6b5f6a" />
+                <MaterialCommunityIcons name="close-circle" size={20} color={colors.muted} />
               </Pressable>
             </View>
           ))}
@@ -56,7 +58,7 @@ const ReceiptAttach: React.FC<ReceiptAttachProps> = ({ uris, onChange }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   wrap: { marginBottom: 12 },
   addBtn: {
     flexDirection: "row",
@@ -84,13 +86,13 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 10,
-    backgroundColor: "#eadfe6",
+    backgroundColor: colors.divider,
   },
   remove: {
     position: "absolute",
     top: -6,
     right: -6,
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
     borderRadius: 10,
   },
 });

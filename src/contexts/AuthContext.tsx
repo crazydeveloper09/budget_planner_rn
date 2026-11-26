@@ -6,32 +6,33 @@ import {
   createHousehold as createHouseholdRequest,
   fetchMe,
   inviteFamilyMember as inviteFamilyMemberRequest,
+  linkAdditionalBudget,
   loginAccount,
   registerAccount,
   rotateInviteCode as rotateInviteRequest,
   uploadInviteWrap,
   verifyTwoFactor,
 } from "../api/auth";
-import { api, apiErrorMessage, setAccessToken } from "../api/client";
+import { api, apiErrorMessage, setAccessToken, sessionSignal } from "../api/client";
 import { CloudFamilyPerson, CloudHousehold, CloudMember, CloudUser, SessionPayload, TotpSetup } from "../api/types";
 import {
   boundProfileId,
+  clearLegacySession,
   clearProfileSession,
-  dekKey,
   hasStoredSession,
   migrateLegacySession,
   sessionKey,
   setBoundProfileId,
   tokenKey,
 } from "../auth/profileSession";
-import { wrapDek } from "../crypto/e2e";
-import { clearDek, flushUserWrap, requireDek } from "../crypto/keystore";
+import { randomDek, unwrapDek, wrapDek } from "../crypto/e2e";
+import { flushUserWrap, requireDek, saveDek } from "../crypto/keystore";
 import { unlockE2e } from "../crypto/unlock";
-import { getActiveProfileId } from "../db/profile";
+import { getProfile, getProfileById, setActiveProfileId } from "../db/profile";
 import { unregisterChatPushToken } from "../notifications/chatPush";
-import { withTimeout } from "../helpers/withTimeout";
+import { markBudgetPending } from "../sync/pendingBudget";
 import { pushSqliteBudget } from "../sync/budget";
-import { hasInternet } from "../sync/connectivity";
+import { disconnectLiveSync } from "../sync/liveSocket";
 
 export const TOKEN_KEY = "bp_access_token";
 
@@ -63,6 +64,7 @@ type AuthContextValue = {
   confirmSetup: (input: { setupToken: string; code: string; password: string; inviteCode?: string }) => Promise<void>;
   verifyLogin: (input: { challengeToken: string; code: string; password: string }) => Promise<void>;
   createHousehold: (input: { name: string; accountType: AccountType }) => Promise<void>;
+  prepareLinkedBudget: (input: { name: string; accountType: AccountType; password: string }) => Promise<(profileId: number) => Promise<void>>;
   rotateInvite: () => Promise<void>;
   pushBudget: () => Promise<void>;
   invitePerson: (name: string) => Promise<{ inviteCode: string }>;
@@ -73,10 +75,31 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-async function persistSession(session: CachedSession, token: string) {
-  setAccessToken(token);
-  await SecureStore.setItemAsync(tokenKey(), token);
-  await SecureStore.setItemAsync(sessionKey(), JSON.stringify(session));
+export const CLOUD_PROFILE_MISMATCH = "Zaloguj się z budżetu tego samego typu co konto w chmurze.";
+export const CLOUD_PROFILE_ALREADY_LINKED = "Ten budżet jest już powiązany z innym kontem w chmurze.";
+
+function linkedHouseholdKey(profileId: number) {
+  return `bp_household_p${profileId}`;
+}
+
+let sessionStorage: Promise<unknown> = Promise.resolve();
+
+function updateSessionStorage(write: () => Promise<void>) {
+  const operation = sessionStorage.then(write);
+  sessionStorage = operation.catch(() => undefined);
+  return operation;
+}
+
+function persistSession(session: CachedSession, token: string, profileId = boundProfileId()) {
+  const signal = sessionSignal();
+  return updateSessionStorage(async () => {
+    if (signal.aborted) return;
+    if (profileId != null && session.household) {
+      await SecureStore.setItemAsync(linkedHouseholdKey(profileId), session.household.id);
+    }
+    await SecureStore.setItemAsync(sessionKey(profileId), JSON.stringify(session));
+    await SecureStore.setItemAsync(tokenKey(profileId), token);
+  });
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -100,94 +123,89 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       cloudMembers: extras?.cloudMembers ?? [],
       familyPeople: extras?.familyPeople ?? [],
     };
-    applyCached(cached);
+    const signal = sessionSignal();
     await persistSession(cached, session.accessToken);
+    if (!signal.aborted) applyCached(cached);
   }, [applyCached]);
 
   const refreshMe = useCallback(async () => {
+    const signal = sessionSignal();
+    const profileId = boundProfileId();
     const me = await fetchMe();
+    if (signal.aborted) return me;
     const cached: CachedSession = {
       user: me.user,
       household: me.household,
       cloudMembers: me.members,
       familyPeople: me.people ?? [],
     };
-    applyCached(cached);
-    const token = me.accessToken || (await SecureStore.getItemAsync(tokenKey()));
-    if (token) {
-      await persistSession(cached, token);
-    }
+    const token = me.accessToken || (await SecureStore.getItemAsync(tokenKey(profileId)));
+    if (signal.aborted) return me;
+    if (token) await persistSession(cached, token, profileId);
+    if (!signal.aborted) applyCached(cached);
     return me;
   }, [applyCached]);
 
   const logout = useCallback(async () => {
-    try {
-      await unregisterChatPushToken();
-    } catch {
-      // wylogowanie i tak czyści sesję
-    }
     const id = boundProfileId();
+    const authorization = api.defaults.headers.common.Authorization;
     setAccessToken(null);
-    if (id != null) {
-      await clearProfileSession(id);
-    } else {
-      await SecureStore.deleteItemAsync(TOKEN_KEY);
-      await SecureStore.deleteItemAsync("bp_session");
-      await clearDek();
-    }
+    disconnectLiveSync();
     applyCached(null);
+    if (typeof authorization === "string") {
+      void unregisterChatPushToken(authorization).catch(() => undefined);
+    }
+    await updateSessionStorage(async () => {
+      await Promise.all([clearLegacySession(), id == null ? undefined : clearProfileSession(id)]);
+    });
   }, [applyCached]);
 
   const activateForProfile = useCallback(async (profileId: number) => {
-    const previous = boundProfileId();
-    if (previous != null && previous !== profileId) {
-      try {
-        await unregisterChatPushToken();
-      } catch {
-        // przełączanie i tak zmienia token
+    const profile = await getProfileById(profileId);
+    if (!profile) return null;
+    if (boundProfileId() !== profileId) {
+      const authorization = api.defaults.headers.common.Authorization;
+      setAccessToken(null);
+      disconnectLiveSync();
+      applyCached(null);
+      if (typeof authorization === "string") {
+        void unregisterChatPushToken(authorization).catch(() => undefined);
       }
     }
-    await migrateLegacySession(profileId);
     setBoundProfileId(profileId);
+    const signal = sessionSignal();
+    await setActiveProfileId(profileId);
+    await sessionStorage;
     const token = await SecureStore.getItemAsync(tokenKey(profileId));
     const raw = await SecureStore.getItemAsync(sessionKey(profileId));
-    if (!token) {
+    const cached = raw ? JSON.parse(raw) as CachedSession : null;
+    if (signal.aborted) return null;
+    if (!token || !cached || (cached.household && cached.household.accountType !== profile.accountType)) {
       setAccessToken(null);
       applyCached(null);
       return null;
     }
+    if (cached.household) {
+      const key = linkedHouseholdKey(profileId);
+      const linked = await SecureStore.getItemAsync(key);
+      if (signal.aborted || (linked && linked !== cached.household.id)) return null;
+      if (!linked) await SecureStore.setItemAsync(key, cached.household.id);
+    }
+    if (signal.aborted) return null;
     setAccessToken(token);
-    let currentUser: CloudUser | null = null;
-    if (raw) {
-      const cached = JSON.parse(raw) as CachedSession;
-      applyCached(cached);
-      currentUser = cached.user;
-    }
-    if (!(await hasInternet())) return currentUser;
-    try {
-      const me = await withTimeout(fetchMe(), 8000);
-      currentUser = me.user;
-      const cached: CachedSession = {
-        user: me.user,
-        household: me.household,
-        cloudMembers: me.members,
-        familyPeople: me.people ?? [],
-      };
-      applyCached(cached);
-      await persistSession(cached, me.accessToken || token);
-    } catch {
-      // offline / wolna sieć: zostaje cache
-    }
-    return currentUser;
+    applyCached(cached);
+    return cached.user;
   }, [applyCached]);
 
   useEffect(() => {
     const interceptor = api.interceptors.response.use(
       (response) => response,
       async (error) => {
-        const hadSession = Boolean(api.defaults.headers.common.Authorization);
-        if (error.response?.status === 401 && hadSession) {
-          await logout();
+        const authorization = api.defaults.headers.common.Authorization;
+        if (authorization && error.response?.status === 401 &&
+          error.config?.url !== "/me/push-token" && !error.config?.signal?.aborted &&
+          error.config?.headers?.Authorization === authorization) {
+          await logout().catch(() => undefined);
         }
         return Promise.reject(error);
       }
@@ -202,20 +220,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let isMounted = true;
     (async () => {
       try {
-        const activeId = await getActiveProfileId();
-        if (activeId != null) {
-          await migrateLegacySession(activeId);
-          setBoundProfileId(activeId);
-          const token = await SecureStore.getItemAsync(tokenKey(activeId));
-          const raw = await SecureStore.getItemAsync(sessionKey(activeId));
-          if (token) setAccessToken(token);
-          if (raw) applyCached(JSON.parse(raw) as CachedSession);
+        const profile = await getProfile();
+        if (profile) {
+          const raw = await SecureStore.getItemAsync("bp_session");
+          const legacy = raw ? JSON.parse(raw) as CachedSession : null;
+          if (legacy && (!legacy.household || legacy.household.accountType === profile.accountType)) {
+            await migrateLegacySession(profile.id);
+          }
+          await activateForProfile(profile.id);
         } else {
           const token = await SecureStore.getItemAsync(TOKEN_KEY);
           const raw = await SecureStore.getItemAsync("bp_session");
-          if (token) setAccessToken(token);
-          if (raw) applyCached(JSON.parse(raw) as CachedSession);
+          if (token && raw) {
+            setAccessToken(token);
+            applyCached(JSON.parse(raw) as CachedSession);
+          }
         }
+      } catch {
+        setAccessToken(null);
+        applyCached(null);
       } finally {
         if (isMounted) setIsReady(true);
       }
@@ -223,7 +246,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       isMounted = false;
     };
-  }, [applyCached]);
+  }, [activateForProfile, applyCached]);
 
   const register = useCallback(async (input: {
     username: string;
@@ -240,15 +263,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return loginAccount(input);
   }, []);
 
+  const prepareLogin = useCallback(async (session: SessionPayload) => {
+    const active = await getProfile();
+    if (active && session.household && active.accountType !== session.household.accountType) {
+      throw new Error(CLOUD_PROFILE_MISMATCH);
+    }
+    const linked = active ? await SecureStore.getItemAsync(linkedHouseholdKey(active.id)) : null;
+    if (linked && linked !== session.household?.id) throw new Error(CLOUD_PROFILE_ALREADY_LINKED);
+    setAccessToken(session.accessToken);
+  }, []);
+
   const confirmSetup = useCallback(async (input: {
     setupToken: string;
     code: string;
     password: string;
     inviteCode?: string;
   }) => {
-    const session = await confirmTwoFactor({ setupToken: input.setupToken, code: input.code });
-    setAccessToken(session.accessToken);
-    await SecureStore.setItemAsync(tokenKey(), session.accessToken);
+    const session = await confirmTwoFactor({ setupToken: input.setupToken, code: input.code, accountType: (await getProfile())?.accountType });
+    await prepareLogin(session);
     await unlockE2e({ password: input.password, inviteCode: input.inviteCode });
     await applySession(session);
     try {
@@ -256,12 +288,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // offline after login: local sqlite remains the source
     }
-  }, [applySession, refreshMe]);
+  }, [applySession, prepareLogin, refreshMe]);
 
   const verifyLogin = useCallback(async (input: { challengeToken: string; code: string; password: string }) => {
-    const session = await verifyTwoFactor({ challengeToken: input.challengeToken, code: input.code });
-    setAccessToken(session.accessToken);
-    await SecureStore.setItemAsync(tokenKey(), session.accessToken);
+    const session = await verifyTwoFactor({ challengeToken: input.challengeToken, code: input.code, accountType: (await getProfile())?.accountType });
+    await prepareLogin(session);
     await unlockE2e({ password: input.password });
     await applySession(session);
     try {
@@ -269,15 +300,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch {
       // offline after login: local sqlite remains the source
     }
-  }, [applySession, refreshMe]);
+  }, [applySession, prepareLogin, refreshMe]);
 
   const createHousehold = useCallback(async (input: { name: string; accountType: AccountType }) => {
+    const signal = sessionSignal();
     const created = await createHouseholdRequest(input);
+    if (signal.aborted) return;
     if (!created.household) return;
     const nextUser = user ? { ...user, householdId: created.household.id } : null;
     setHousehold(created.household);
     if (nextUser) setUser(nextUser);
     if (created.accessToken && nextUser) {
+      setAccessToken(created.accessToken);
       await persistSession(
         {
           user: nextUser,
@@ -295,25 +329,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [cloudMembers, familyPeople, user]);
 
+  const prepareLinkedBudget = useCallback(async (input: { name: string; accountType: AccountType; password: string }) => {
+    const signal = sessionSignal();
+    if (!household || user?.role !== "owner") throw new Error("Cloud owner session required");
+    const newDek = randomDek();
+    const { salt, wrappedDek } = await wrapDek(newDek, input.password);
+    const session = await linkAdditionalBudget({ ...input, salt, wrappedDek }, signal);
+    if (session.household?.accountType !== input.accountType || session.user.id !== user.id || signal.aborted) {
+      throw new Error("Cloud session changed");
+    }
+    const wrap = session.e2e?.wraps.find(item => item.kind === "user");
+    if (!wrap) throw new Error("Cloud budget encryption key unavailable");
+    const dek = wrap.wrappedDek === wrappedDek ? newDek : await unwrapDek(wrap, input.password);
+    const cached: CachedSession = { user: session.user, household: session.household, cloudMembers: [], familyPeople: [] };
+    return async (profileId: number) => {
+      const linked = await SecureStore.getItemAsync(linkedHouseholdKey(profileId));
+      if (linked && linked !== cached.household?.id) throw new Error(CLOUD_PROFILE_ALREADY_LINKED);
+      if (signal.aborted) throw new Error("Cloud session changed");
+      await saveDek(dek, profileId);
+      if (session.needsInitialSync) await markBudgetPending(profileId);
+      await persistSession(cached, session.accessToken, profileId);
+    };
+  }, [household?.id, user?.id, user?.role]);
+
   const rotateInvite = useCallback(async () => {
     const updated = await rotateInviteRequest();
     setHousehold(updated);
   }, []);
 
+  const activeSignal = sessionSignal();
+  const activeProfileId = boundProfileId();
   const pushBudget = useCallback(async () => {
-    if (!user) return;
-    if (!(await hasInternet())) {
-      await pushSqliteBudget();
-      return;
-    }
-    try {
-      await flushUserWrap();
-    } catch {
-      // szyfrogram i tak wyślemy
-    }
-    const result = await pushSqliteBudget();
-    if (result?.people) setFamilyPeople(result.people);
-  }, [user?.id]);
+    if (!user || !household || activeSignal.aborted) return;
+    const signal = activeSignal;
+    const profileId = activeProfileId;
+    const active = await getProfile();
+    if (signal.aborted || !active || active.id !== profileId || active.accountType !== household.accountType) return;
+    void flushUserWrap(signal).catch(() => undefined);
+    const result = await pushSqliteBudget({ profileId, householdId: household.id, accountType: household.accountType, signal });
+    if (!signal.aborted && result?.people) setFamilyPeople(result.people);
+  }, [user?.id, household?.id, household?.accountType, activeSignal, activeProfileId]);
 
   const invitePerson = useCallback(async (name: string) => {
     const result = await inviteFamilyMemberRequest(name);
@@ -340,6 +395,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       confirmSetup,
       verifyLogin,
       createHousehold,
+      prepareLinkedBudget,
       rotateInvite,
       pushBudget,
       invitePerson,
@@ -358,6 +414,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       confirmSetup,
       verifyLogin,
       createHousehold,
+      prepareLinkedBudget,
       rotateInvite,
       pushBudget,
       invitePerson,

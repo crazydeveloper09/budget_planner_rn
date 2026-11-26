@@ -13,8 +13,7 @@
         "withoutCredentials": true
       },
       "env": {
-        "APP_VARIANT": "development",
-        "EXPO_PUBLIC_API_URL": "https://budgetplannerrn-production.up.railway.app"
+        "APP_VARIANT": "development"
       }
     },
     "preview": {
@@ -34,6 +33,13 @@
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://budgetplannerrn-production.up.railway.app"
+      }
+    },
+    "recovery": {
+      "extends": "production",
+      "channel": "recovery",
+      "env": {
+        "APP_VARIANT": "recovery"
       }
     }
   },

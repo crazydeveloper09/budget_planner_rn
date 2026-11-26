@@ -3,6 +3,7 @@ import { FontAwesome, FontAwesome5, MaterialCommunityIcons } from "@expo/vector-
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { StyleSheet, View } from "react-native";
 import { useProfile } from "../contexts/ProfileContext";
+import { useAccent } from "../contexts/ThemeContext";
 import ChatNavigator from "./Chat";
 import ExpensesNavigator from "./Expense";
 import GlassTabBar from "./GlassTabBar";
@@ -15,15 +16,16 @@ const Tab = createBottomTabNavigator();
 const MainNavigator = () => {
   const t = useTranslation();
   const { profile } = useProfile();
+  const { colors } = useAccent();
+  const scene = { backgroundColor: colors.background };
   const showChat = profile?.accountType === "family" || profile?.accountType === "business";
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, scene]}>
       <Tab.Navigator
         initialRouteName="Expenses"
-        sceneContainerStyle={styles.scene}
         screenOptions={{
           headerShown: false,
-          sceneStyle: styles.scene,
+          sceneStyle: scene,
         }}
         tabBar={(props) => <GlassTabBar {...props} />}
       >
@@ -87,11 +89,6 @@ const MainNavigator = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#fff",
-  },
-  scene: {
-    flex: 1,
-    backgroundColor: "#fff",
   },
 });
 

@@ -1,3 +1,4 @@
+import type { AppColors } from "../helpers/colors";
 import { useLanguage } from "../i18n/language";
 import { useTranslation } from "../i18n/messages";
 import { useBudgetGuard } from "./useBudgetGuard";
@@ -18,7 +19,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { useProfile } from "../contexts/ProfileContext";
 import { useFinance } from "../contexts/FinanceContext";
-import { useAccent } from "../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../contexts/ThemeContext";
 import { NewTransaction, Transaction } from "../db/interfaces";
 import { parsePickedDate, toIsoDate } from "../helpers/dates";
 import { parseAmount } from "../helpers/money";
@@ -50,9 +51,10 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
-  const { accent } = useAccent();
+  const { accent, colors, accentFill, isDark } = useAccent();
   const { confirmIfOverBudget, budgetGuardModal } = useBudgetGuard();
   const { profile, members } = useProfile();
   const { entries } = useFinance();
@@ -62,6 +64,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
   const [category, setCategory] = useState("");
   const [amount, setAmount] = useState("");
   const [memberId, setMemberId] = useState<number | null>(null);
+  const [payerMemberId, setPayerMemberId] = useState<number | null>(null);
   const [day, setDay] = useState("10");
   const [saving, setSaving] = useState(false);
 
@@ -73,22 +76,25 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
     setCategory(entry.category);
     setAmount(String(entry.amount).replace(".", ","));
     setMemberId(entry.memberId);
+    setPayerMemberId(entry.payerMemberId ?? (entry.type === "expense" ? entry.memberId : null));
     setDateOpen(false);
   }, [entry]);
 
   const leftover = remainingAfterDay(profile, entries, date);
   const extra = entry && entry.type === "expense" && entry.date === date ? entry.amount : 0;
   const validDay = /^\d{1,2}$/.test(day) && Number(day) >= 1 && Number(day) <= 31;
-  const canSave = (!entry?.regular || validDay) && Boolean(category) && parseAmount(amount) !== null;
   const type = entry?.type ?? "expense";
+  const walletMemberId = type === "expense" ? payerMemberId : memberId;
+  const canSave = (!entry?.regular || validDay) && Boolean(category) && parseAmount(amount) !== null &&
+    (!showOwnerPicker || members.some(member => member.id === walletMemberId));
   const title =
     type === "expense"
       ? entry?.regular
-        ? "Edytuj stały wydatek"
-        : "Edytuj wydatek"
+        ? t("Edytuj stały wydatek")
+        : t("Edytuj wydatek")
       : entry?.regular
-        ? "Edytuj stały wpływ"
-        : "Edytuj wpływ";
+        ? t("Edytuj stały wpływ")
+        : t("Edytuj wpływ");
 
   const save = async () => {
     const parsed = parseAmount(amount);
@@ -114,11 +120,12 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
         amount: parsed,
         regular: entry.regular,
         memberId,
+        payerMemberId: showOwnerPicker && type === "expense" ? payerMemberId : undefined,
       });
       onClose();
     } catch (error) {
       console.error(error);
-      Alert.alert(t("Nie udało się zapisać"), "Spróbuj ponownie.");
+      Alert.alert(t("Nie udało się zapisać"), t("Spróbuj ponownie."));
     } finally {
       setSaving(false);
     }
@@ -134,7 +141,7 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
           <View style={styles.head}>
             <Text style={styles.title}>{title}</Text>
             <Pressable onPress={onClose} hitSlop={8}>
-              <MaterialCommunityIcons name="close" size={22} color="#6b5f6a" />
+              <MaterialCommunityIcons name="close" size={22} color={colors.muted} />
             </Pressable>
           </View>
           <ScrollView
@@ -143,25 +150,30 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
             keyboardDismissMode="interactive"
           >
             {showDate ? (
-              <Pressable style={[styles.dateBtn, { borderColor: "#d7c8d3" }]} onPress={() => setDateOpen(true)}>
+              <Pressable style={[styles.dateBtn, { borderColor: colors.outline }]} onPress={() => setDateOpen(true)}>
                 <MaterialCommunityIcons name="calendar" size={20} color={accent} />
                 <Text style={styles.dateBtnText}>{formatDay(date, locale)}</Text>
               </Pressable>
             ) : null}
 
             {showOwnerPicker ? (
-              <OwnerPicker members={members} value={memberId} onChange={setMemberId} />
+              <>
+                <OwnerPicker members={members} value={memberId} onChange={setMemberId} purpose={type === "income" ? "income" : "owner"} />
+                {type === "expense" ? (
+                  <OwnerPicker members={members} value={payerMemberId} onChange={setPayerMemberId} purpose="payer" />
+                ) : null}
+              </>
             ) : null}
 
             <TextInput
               mode="outlined"
               label={t("Kwota")}
-              placeholder="np. 45"
+              placeholder={t("np. {example}", { example: "45" })}
               value={amount}
               onChangeText={setAmount}
               keyboardType="decimal-pad"
               style={styles.input}
-              outlineColor="#d7c8d3"
+              outlineColor={colors.outline}
               activeOutlineColor={accent}
             />
             <TextInput
@@ -171,23 +183,23 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
               value={name}
               onChangeText={setName}
               style={styles.input}
-              outlineColor="#d7c8d3"
+              outlineColor={colors.outline}
               activeOutlineColor={accent}
             />
-            {entry?.regular ? <TextInput mode="outlined" label={type === "income" ? "Dzień wpływu w miesiącu (1–31)" : "Termin płatności (dzień miesiąca, 1–31)"} value={day} onChangeText={setDay} keyboardType="number-pad" maxLength={2} style={styles.input} /> : null}
+            {entry?.regular ? <TextInput mode="outlined" label={type === "income" ? t("Dzień wpływu w miesiącu (1–31)") : t("Termin płatności (dzień miesiąca, 1–31)")} value={day} onChangeText={setDay} keyboardType="number-pad" maxLength={2} style={styles.input} /> : null}
             <CategoryPicker recurring={entry?.regular} type={type} value={category} onChange={setCategory} />
             <Button
               mode="contained"
               onPress={() => void save()}
               disabled={!canSave || saving}
-              buttonColor={accent}
+              buttonColor={accentFill}
               textColor="#fff"
               style={styles.save}
             >
               {t("Zapisz zmiany")}
             </Button>
           </ScrollView>
-          <DateTimePickerModal
+          <DateTimePickerModal themeVariant={isDark ? "dark" : "light"}
             isVisible={dateOpen}
             mode="date"
             date={parsePickedDate(date)}
@@ -206,8 +218,8 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#fff" },
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   head: {
     flexDirection: "row",
@@ -220,7 +232,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "MontserratSemiBold",
     fontSize: 20,
-    color: "#1f1220",
+    color: colors.text,
   },
   content: { padding: 16, paddingBottom: 40 },
   dateBtn: {
@@ -236,9 +248,9 @@ const styles = StyleSheet.create({
   dateBtnText: {
     fontFamily: "PoppinsRegular",
     fontSize: 15,
-    color: "#1f1220",
+    color: colors.text,
   },
-  input: { backgroundColor: "#fff", marginBottom: 10 },
+  input: { backgroundColor: colors.input, marginBottom: 10 },
   save: { borderRadius: 12, marginTop: 8 },
 });
 

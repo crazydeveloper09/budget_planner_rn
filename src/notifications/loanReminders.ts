@@ -1,3 +1,4 @@
+import { useTranslation, type Translator } from "../i18n/messages";
 import { AppState, Platform } from "react-native";
 import { useEffect } from "react";
 import { Transaction } from "../db/interfaces";
@@ -46,13 +47,13 @@ export function recurringExpenseReminderPlan(entries: Transaction[], now: Date) 
   );
 }
 
-async function reconcile(loans: Loan[], entries: Transaction[]) {
+async function reconcile(loans: Loan[], entries: Transaction[], t: Translator) {
   const notifications = await import("expo-notifications");
   const scheduled = await notifications.getAllScheduledNotificationsAsync();
   const ours = scheduled.filter((item) => item.content.data?.type === TYPE || item.content.data?.type === EXPENSE_TYPE);
   if ((loans.length || entries.some(entry => entry.regular && entry.type === "expense")) && Platform.OS === "android") {
     await notifications.setNotificationChannelAsync(CHANNEL, {
-      name: "Terminy płatności", importance: notifications.AndroidImportance.DEFAULT,
+      name: t("Terminy płatności"), importance: notifications.AndroidImportance.DEFAULT,
     });
   }
   const now = new Date();
@@ -61,10 +62,19 @@ async function reconcile(loans: Loan[], entries: Transaction[]) {
   // iOS caps pending notifications per app. Leave room for other app notifications.
   const desired = plan.slice(0, Math.max(0, 60 - (scheduled.length - ours.length)));
   const desiredByKey = new Map(desired.map((item) => [item.key, item]));
+  const contentFor = (item: (typeof desired)[number]) => {
+    const { days, number, name } = item;
+    const title = t(number === null ? "Czy ten stały wydatek został zapłacony?" : "Przypomnienie o spłacie raty");
+    const due = number === null
+      ? t(days === 1 ? "Termin jutro" : "Termin za {days} dni", { days })
+      : t(days === 1 ? "Rata {number} jutro" : "Rata {number} za {days} dni", { days, number });
+    return { title, body: `${name} · ${due}.` };
+  };
   const existing = new Set<string>();
   for (const item of ours) {
     const reminder = desiredByKey.get(item.identifier);
-    if (reminder && item.content.data?.loanName === reminder.name) existing.add(item.identifier);
+    const content = reminder && contentFor(reminder);
+    if (content && item.content.title === content.title && item.content.body === content.body) existing.add(item.identifier);
     else await notifications.cancelScheduledNotificationAsync(item.identifier);
   }
   if (desired.some((item) => !existing.has(item.key))) {
@@ -81,8 +91,7 @@ async function reconcile(loans: Loan[], entries: Transaction[]) {
     await notifications.scheduleNotificationAsync({
       identifier: item.key,
       content: {
-        title: item.number === null ? "Czy stały wydatek został zapłacony?" : "Przypomnienie o spłacie raty",
-        body: `${item.name} · ${item.number === null ? "termin" : `rata ${item.number}`} ${item.days === 1 ? "jutro" : `za ${item.days} dni`}.`,
+        ...contentFor(item),
         data: { type: item.number === null ? EXPENSE_TYPE : TYPE, loanName: item.name },
       },
       trigger: { type: notifications.SchedulableTriggerInputTypes.DATE, date: item.date, channelId: CHANNEL },
@@ -91,12 +100,13 @@ async function reconcile(loans: Loan[], entries: Transaction[]) {
 }
 
 export function usePaymentReminders(loans: Loan[] | undefined, entries: Transaction[]) {
+  const t = useTranslation();
   useEffect(() => {
     if (Platform.OS === "web" || loans === undefined) return;
     let current = true;
     const refresh = () => {
       queue = queue.then(async () => {
-        if (current) await reconcile(loans, entries);
+        if (current) await reconcile(loans, entries, t);
       }).catch((error) => console.warn("Nie udało się odświeżyć przypomnień o płatnościach", error));
     };
     refresh();
@@ -107,5 +117,5 @@ export function usePaymentReminders(loans: Loan[] | undefined, entries: Transact
       current = false;
       subscription.remove();
     };
-  }, [loans, entries]);
+  }, [loans, entries, t]);
 }

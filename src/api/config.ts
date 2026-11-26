@@ -2,11 +2,13 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 
 export function getApiBaseUrl() {
-  const env = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
+  const isDevelopment = Constants.expoConfig?.extra?.appVariant === "development";
+  const url = isDevelopment ? process.env.EXPO_PUBLIC_DEV_API_URL : process.env.EXPO_PUBLIC_API_URL;
+  const env = url?.replace(/\/$/, "");
   if (env) return env;
 
   const extra = (Constants.expoConfig?.extra?.apiUrl as string | undefined)?.replace(/\/$/, "");
-  if (extra) return extra;
+  if (extra && !isDevelopment) return extra;
 
   const hostUri = Constants.expoConfig?.hostUri ?? "";
   const host = hostUri.split(":")[0];

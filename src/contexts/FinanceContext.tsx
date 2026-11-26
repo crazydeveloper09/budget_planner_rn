@@ -27,7 +27,7 @@ type FinanceContextValue = {
   entries: Transaction[];
   receipts: Receipt[];
   loans: Loan[];
-  confirmPayment: (id: number, month: Date) => Promise<void>;
+  confirmPayment: (id: number, month: Date, payerMemberId?: number | null) => Promise<void>;
   createLoan: (loan: Loan) => Promise<void>;
   changeLoan: (id: string, action: LoanAction) => Promise<void>;
   addEntry: (input: NewTransaction, options?: { receiptUris?: string[] }) => Promise<void>;
@@ -48,15 +48,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [entries, setEntries] = useState<Transaction[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [loans, setLoans] = useState<Loan[]>([]);
-  const [loadedLoanProfile, setLoadedLoanProfile] = useState<number | null>(null);
-  usePaymentReminders(isReady ? (!profile ? noLoans : profile.id === loadedLoanProfile ? loans : undefined) : undefined, profile ? entries : []);
+  const [loadedLedgerProfile, setLoadedLedgerProfile] = useState<number | null>(null);
+  usePaymentReminders(isReady ? (!profile ? noLoans : profile.id === loadedLedgerProfile ? loans : undefined) : undefined, profile?.id === loadedLedgerProfile ? entries : []);
 
   const reloadLedger = useCallback(async () => {
     if (!profile) {
       setEntries([]);
       setReceipts([]);
       setLoans([]);
-      setLoadedLoanProfile(null);
+      setLoadedLedgerProfile(null);
       return;
     }
     const [ledger, nextReceipts] = await Promise.all([
@@ -65,7 +65,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     ]);
     setEntries(ledger.entries);
     setLoans(ledger.loans);
-    setLoadedLoanProfile(profile.id);
+    setLoadedLedgerProfile(profile.id);
     setReceipts(nextReceipts);
   }, [profile]);
 
@@ -74,7 +74,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setEntries([]);
       setReceipts([]);
       setLoans([]);
-      setLoadedLoanProfile(null);
+      setLoadedLedgerProfile(null);
       return;
     }
     void reloadLedger().catch((error) => {
@@ -216,6 +216,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const removeReceipt = useCallback(
     async (id: string) => {
+      if (!profile || !receipts.some(item => item.id === id && item.userId === profile.id)) return;
       await deleteReceiptRow(id);
       setReceipts((current) => current.filter((item) => item.id !== id));
       try {
@@ -224,7 +225,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         // sqlite already dropped the receipt
       }
     },
-    [pushBudget]
+    [profile, receipts, pushBudget]
   );
 
   const updateReceipt = useCallback(async (id: string, input: ReceiptDetails) => {
@@ -253,16 +254,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     await pushBudget().catch(console.error);
   }, [profile, refreshProfile, reloadLedger, pushBudget]);
 
-  const confirmPayment = useCallback(async (id: number, month: Date) => {
+  const confirmPayment = useCallback(async (id: number, month: Date, payerMemberId?: number | null) => {
     if (!profile) throw new Error("Brak aktywnego profilu.");
-    await confirmRecurringExpense(profile.id, id, month);
+    await confirmRecurringExpense(profile.id, id, month, payerMemberId);
     await reloadLedger();
     await pushBudget().catch(() => {});
   }, [profile, reloadLedger, pushBudget]);
 
+  const ledgerVisible = profile?.id === loadedLedgerProfile;
   const value = useMemo(
-    () => ({ entries, receipts, loans, confirmPayment, createLoan, changeLoan, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt }),
-    [entries, receipts, loans, confirmPayment, createLoan, changeLoan, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt]
+    () => ({ entries: ledgerVisible ? entries : [], receipts: receipts.filter(item => item.userId === profile?.id), loans: ledgerVisible ? loans : [], confirmPayment, createLoan, changeLoan, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt }),
+    [ledgerVisible, profile?.id, entries, receipts, loans, confirmPayment, createLoan, changeLoan, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt]
   );
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

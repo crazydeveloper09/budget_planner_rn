@@ -1,9 +1,13 @@
+import type { AppColors } from "../../helpers/colors";
 import { useTranslation } from "../../i18n/messages";
 import { defaultCurrencyByLanguage, useLanguage } from "../../i18n/language";
+import HeroCircles from "../../components/HeroCircles";
 import { SCREEN_TOP_RADIUS } from "../../helpers/colors";
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   Alert,
+  BackHandler,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -14,7 +18,7 @@ import {
 import { Text, TextInput } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import PeopleEditor from "../../components/PeopleEditor";
 import CurrencyPicker from "../../components/CurrencyPicker";
 import LanguagePicker from "../../components/LanguagePicker";
@@ -23,7 +27,7 @@ import { useProfile } from "../../contexts/ProfileContext";
 import { AccountType, NewMember } from "../../db/interfaces";
 import { ACCOUNT_TYPES, getAccountTypeConfig } from "../../helpers/accountTypes";
 import { parseAmount } from "../../helpers/money";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 
 type OnboardingScreenProps = {
   onLoginPress: () => void;
@@ -36,9 +40,10 @@ const TYPE_PUNCH: Record<AccountType, string> = {
 };
 
 const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { language } = useLanguage();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill } = useAccent();
   const navigation = useNavigation();
   const { completeOnboarding } = useProfile();
 
@@ -55,93 +60,120 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
     }
     onLoginPress();
   };
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState(1);
   const [accountType, setAccountType] = useState<AccountType>("personal");
-  const [name, setName] = useState("");
-  const [people, setPeople] = useState<NewMember[]>([]);
+  const [names, setNames] = useState<Partial<Record<AccountType, string>>>({});
+  const [membersByType, setMembersByType] = useState<Record<"family" | "business", NewMember[]>>({
+    family: [],
+    business: [],
+  });
   const [wallet, setWallet] = useState("");
   const [selectedCurrency, setCurrency] = useState<string>();
   const currency = selectedCurrency ?? defaultCurrencyByLanguage[language];
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  const selected = useMemo(() => getAccountTypeConfig(accountType), [accountType]);
-  const trimmedName = name.trim();
-  const needsPeople = accountType === "family" || accountType === "business";
+  const selected = getAccountTypeConfig(accountType);
+  const name = names[accountType] ?? "";
+  const peopleType = accountType === "personal" ? null : accountType;
+  const stepLabels = ["Typ konta", accountType === "personal" ? "Imię" : "Nazwa", accountType === "family" ? "Waluta" : "Saldo"];
+  if (peopleType) stepLabels.push(peopleType === "family" ? "Rodzina" : "Zespół");
+  const lastStep = stepLabels.length;
+  const isLastStep = step === lastStep;
 
-  const onSelectType = (type: AccountType) => {
-    setAccountType(type);
-    setPeople([]);
-  };
+  const goToStep = useCallback((next: number) => {
+    Keyboard.dismiss();
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    setStep(next);
+  }, []);
 
-  const finish = async () => {
+  useFocusEffect(useCallback(() => {
+    if (step === 1 || Platform.OS !== "android") return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (!submitting.current) goToStep(step - 1);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [goToStep, step]));
+
+  const onContinue = async () => {
+    if (submitting.current) return;
+    const trimmedName = name.trim();
+    if (step === 2 && trimmedName.length < 2) {
+      Alert.alert(t("Uzupełnij dane"), t("Uzupełnij pole „{field}”.", { field: t(selected.nameLabel) }));
+      return;
+    }
+
+    const walletBalance = step >= 3 && accountType !== "family" ? parseAmount(wallet) : null;
+    if (step >= 3 && accountType !== "family" && walletBalance === null) {
+      Alert.alert(t("Stan konta"), t("Podaj aktualny stan konta. Zero też wchodzi."));
+      return;
+    }
+
+    if (!isLastStep) {
+      goToStep(step + 1);
+      return;
+    }
+
+    Keyboard.dismiss();
+    submitting.current = true;
     setSaving(true);
     try {
-      const walletBalance = parseAmount(wallet);
-      if (walletBalance === null) {
-        Alert.alert(t("Stan konta"), t("Podaj aktualny stan konta. Zero też wchodzi."));
-        return;
-      }
       await completeOnboarding({
         name: trimmedName,
         accountType,
         currency,
-        members: needsPeople ? people : [],
+        members: peopleType ? membersByType[peopleType] : [],
         walletBalance,
       });
     } catch (error) {
-      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nie zapisano profilu.")));
+      Alert.alert(t("Nie udało się"), apiErrorMessage(error, t("Nie zapisano profilu."), t));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
 
-  const onContinue = async () => {
-    if (saving) return;
-    if (trimmedName.length < 2) {
-      Alert.alert(t("Jeszcze imię"), t("Uzupełnij pole „{field}”.").replace("{field}", t(selected.nameLabel)));
-      return;
-    }
-    if (parseAmount(wallet) === null) {
-      Alert.alert(t("Stan konta"), t("Podaj aktualny stan konta. Zero też wchodzi."));
-      return;
-    }
-    if (needsPeople && step === 1) {
-      setStep(2);
-      return;
-    }
-    await finish();
-  };
-
-  const heroTitle =
-    step === 1
-      ? t("Pieniądze lubią porządek")
-      : accountType === "family"
-        ? t("Kto dzieli ten dach?")
-        : t("Kto kręci firmą?");
-  const heroDeck =
-    step === 1
-      ? t("Wybierz tempo: sam, z rodziną albo z zespołem. Na razie wszystko zostaje w telefonie.")
-      : accountType === "family"
-        ? t("Dodaj bliskich z imieniem i dziennym saldem. Zaprosisz ich do apki później.")
-        : t("Lista pracowników i wypłat. Edytujesz to w każdej chwili.");
+  const heroTitle = step === 1
+    ? t("Pieniądze lubią porządek")
+    : step === 2
+      ? t(selected.nameLabel)
+      : step === 3
+        ? t(accountType === "family" ? "Waluta" : "Aktualny stan konta")
+        : t(accountType === "family" ? "Kto dzieli ten dach?" : "Kto kręci firmą?");
+  const heroDeck = step === 1
+    ? t("Wybierz tempo: sam, z rodziną albo z zespołem. Na razie wszystko zostaje w telefonie.")
+    : step === 4
+      ? t(accountType === "family"
+        ? "Dodaj bliskich i ustaw ich dzienne limity. Możesz to zrobić także później w profilu."
+        : "Dodaj pracowników i ich wypłaty. Możesz to zrobić także później w profilu.")
+      : null;
 
   return (
-    <View style={[styles.root, { backgroundColor: accent }]}>
+    <View style={[styles.root, { backgroundColor: accentFill }]}>
       <SafeAreaView style={styles.flex} edges={["top"]}>
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
+            ref={scroll}
             contentContainerStyle={styles.scroll}
             keyboardShouldPersistTaps="handled"
             bounces={false}
           >
             <View style={styles.hero}>
-              <View pointerEvents="none" style={[styles.blob, styles.blobOne]} />
-              <View pointerEvents="none" style={[styles.blob, styles.blobTwo]} />
-              {step === 2 ? (
-                <Pressable onPress={() => setStep(1)} style={styles.backBtn} hitSlop={8}>
+              <HeroCircles />
+              {step > 1 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t("Wstecz")}
+                  disabled={saving}
+                  onPress={() => goToStep(step - 1)}
+                  style={styles.backBtn}
+                  hitSlop={8}
+                >
                   <MaterialCommunityIcons name="arrow-left" size={20} color="#fff" />
                 </Pressable>
               ) : (
@@ -150,30 +182,66 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                 </View>
               )}
               <Text style={styles.script}>Budget Planner</Text>
-              <Text style={styles.heroTitle}>{heroTitle}</Text>
-              <Text style={styles.heroDeck}>{heroDeck}</Text>
+              <Text accessibilityRole="header" style={styles.heroTitle}>{heroTitle}</Text>
+              {heroDeck ? <Text style={styles.heroDeck}>{heroDeck}</Text> : null}
               {step === 1 ? (
                 <Pressable onPress={goLogin} style={styles.loginPill} hitSlop={8}>
                   <MaterialCommunityIcons name="login" size={16} color="#fff" />
                   <Text style={styles.loginPillText}>{t("Mam już konto — zaloguj mnie")}</Text>
                 </Pressable>
-              ) : (
-                <Text style={styles.stepMark}>{t("Krok 2 z 2 ·")}{" "}{t(selected.title)}</Text>
-              )}
+              ) : null}
             </View>
 
             <View style={styles.sheet}>
+              <View style={styles.steps}>
+                {stepLabels.map((label, index) => {
+                  const number = index + 1;
+                  const active = number === step;
+                  const complete = number < step;
+                  const name = t(label);
+                  return (
+                    <React.Fragment key={number}>
+                      {index > 0 ? (
+                        <View style={[styles.stepConnector, { backgroundColor: active || complete ? accentFill : surfaces.border }]} />
+                      ) : null}
+                      <Pressable
+                        accessible
+                        accessibilityRole={complete ? "button" : undefined}
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={complete
+                          ? t("{name}, ukończony", { name })
+                          : `${t("Krok {step} z {total}", { step: number, total: lastStep })}. ${name}`}
+                        disabled={!complete || saving}
+                        hitSlop={7}
+                        onPress={() => goToStep(number)}
+                        style={[styles.stepMarker, active && { borderColor: accent }]}
+                      >
+                        <View style={[styles.stepCircle, {
+                          backgroundColor: active ? accentFill : complete ? surfaces.surfaceStrong : surfaces.surface,
+                          borderColor: active ? accent : surfaces.border,
+                        }]}>
+                          {complete
+                            ? <MaterialCommunityIcons name="check" size={17} color={accent} />
+                            : <Text style={[styles.stepNumber, active && styles.stepNumberActive]}>{number}</Text>}
+                        </View>
+                      </Pressable>
+                    </React.Fragment>
+                  );
+                })}
+              </View>
               {step === 1 ? (
                 <>
                   <LanguagePicker />
-                  <Text style={styles.sectionLabel}>{t("Jak liczysz?")}</Text>
+                  <Text accessibilityRole="header" style={styles.sectionLabel}>{t("Jak liczysz?")}</Text>
                   <View style={styles.cards}>
                     {ACCOUNT_TYPES.map((item) => {
                       const isSelected = item.type === accountType;
                       return (
                         <Pressable
                           key={item.type}
-                          onPress={() => onSelectType(item.type)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: isSelected }}
+                          onPress={() => setAccountType(item.type)}
                           style={[
                             styles.card,
                             { backgroundColor: surfaces.surface, borderColor: "transparent" },
@@ -186,7 +254,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                           <View
                             style={[
                               styles.iconWrap,
-                              { backgroundColor: isSelected ? accent : surfaces.surfaceStrong },
+                              { backgroundColor: isSelected ? accentFill : surfaces.surfaceStrong },
                             ]}
                           >
                             <MaterialCommunityIcons
@@ -210,67 +278,76 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
                       );
                     })}
                   </View>
-
-                  <Text style={styles.sectionLabel}>{t(selected.nameLabel)}</Text>
-                  <TextInput
-                    mode="outlined"
-                    label={t(selected.nameLabel)}
-                    placeholder={t(selected.namePlaceholder)}
-                    value={name}
-                    onChangeText={setName}
-                    autoCapitalize="words"
-                    left={
-                      <TextInput.Icon
-                        icon={accountType === "family" ? "home-heart" : accountType === "business" ? "office-building" : "account"}
-                        color={accent}
-                      />
-                    }
-                    style={styles.input}
-                    outlineColor={surfaces.border}
-                    activeOutlineColor={accent}
-                    outlineStyle={styles.outline}
-                  />
-                  <Text style={styles.sectionLabel}>{t("Aktualny stan konta")}</Text>
-                  <CurrencyPicker value={currency} onChange={setCurrency} disabled={saving} />
-                  <TextInput
-                    mode="outlined"
-                    label={t("Ile masz teraz na koncie")}
-                    placeholder={t("np. 2450")}
-                    value={wallet}
-                    onChangeText={setWallet}
-                    keyboardType="decimal-pad"
-                    left={<TextInput.Icon icon="wallet-outline" color={accent} />}
-                    right={<TextInput.Affix text={currency} />}
-                    style={[styles.input, styles.balanceInput]}
-                    outlineColor={surfaces.border}
-                    activeOutlineColor={accent}
-                    outlineStyle={styles.outline}
-                  />
                 </>
-              ) : (
-                <PeopleEditor
-                  accountType={accountType === "business" ? "business" : "family"}
-                  currency={currency}
-                  people={people}
-                  onAdd={(person) => setPeople((current) => [...current, person])}
-                  onRemove={(index) =>
-                    setPeople((current) => current.filter((_, itemIndex) => itemIndex !== index))
+              ) : null}
+              {step === 2 ? (
+                <TextInput
+                  mode="outlined"
+                  label={t(selected.nameLabel)}
+                  placeholder={t(selected.namePlaceholder)}
+                  value={name}
+                  onChangeText={value => setNames(current => ({ ...current, [accountType]: value }))}
+                  autoCapitalize="words"
+                  left={
+                    <TextInput.Icon
+                      icon={accountType === "family" ? "home-heart" : accountType === "business" ? "office-building" : "account"}
+                      color={accent}
+                    />
                   }
+                  style={styles.input}
+                  outlineColor={surfaces.border}
+                  activeOutlineColor={accent}
+                  outlineStyle={styles.outline}
                 />
-              )}
+              ) : null}
+              {step === 3 ? (
+                <>
+                  <CurrencyPicker value={currency} onChange={setCurrency} disabled={saving} />
+                  {accountType !== "family" ? (
+                    <TextInput
+                      mode="outlined"
+                      label={t("Ile masz teraz na koncie")}
+                      placeholder={t("np. 2450")}
+                      value={wallet}
+                      onChangeText={setWallet}
+                      keyboardType="decimal-pad"
+                      left={<TextInput.Icon icon="wallet-outline" color={accent} />}
+                      right={<TextInput.Affix text={currency} />}
+                      style={[styles.input, styles.balanceInput]}
+                      outlineColor={surfaces.border}
+                      activeOutlineColor={accent}
+                      outlineStyle={styles.outline}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              {step === 4 && peopleType ? (
+                <PeopleEditor
+                  accountType={peopleType}
+                  currency={currency}
+                  people={membersByType[peopleType]}
+                  onAdd={person => setMembersByType(current => ({
+                    ...current,
+                    [peopleType]: [...current[peopleType], person],
+                  }))}
+                  onRemove={index => setMembersByType(current => ({
+                    ...current,
+                    [peopleType]: current[peopleType].filter((_, itemIndex) => itemIndex !== index),
+                  }))}
+                />
+              ) : null}
 
               <Pressable
-                onPress={() => {
-                  void onContinue();
-                }}
+                accessibilityRole="button"
+                onPress={() => { void onContinue(); }}
                 disabled={saving}
-                style={[styles.cta, { backgroundColor: accent, opacity: saving ? 0.7 : 1 }]}
+                style={[styles.cta, { backgroundColor: accentFill, opacity: saving ? 0.7 : 1 }]}
               >
                 <Text style={styles.ctaText}>
-                  {saving ? t("Zapisuję…") : needsPeople && step === 1 ? t("Dalej, do ludzi") : t("Zaczynamy liczyć")}
+                  {saving ? t("Zapisuję…") : isLastStep ? t("Dokończ konfigurację") : t("Dalej")}
                 </Text>
                 <MaterialCommunityIcons
-                  name={needsPeople && step === 1 ? "arrow-right" : "check"}
+                  name={isLastStep ? "check" : "arrow-right"}
                   size={20}
                   color="#fff"
                 />
@@ -283,7 +360,7 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   root: {
     flex: 1,
   },
@@ -298,23 +375,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 36,
     overflow: "hidden",
-  },
-  blob: {
-    position: "absolute",
-    backgroundColor: "rgba(255,255,255,0.12)",
-    borderRadius: 999,
-  },
-  blobOne: {
-    width: 220,
-    height: 220,
-    top: -70,
-    right: -80,
-  },
-  blobTwo: {
-    width: 120,
-    height: 120,
-    bottom: 10,
-    left: -40,
   },
   backBtn: {
     width: 40,
@@ -371,16 +431,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#fff",
   },
-  stepMark: {
-    fontFamily: "MontserratSemiBold",
-    fontSize: 12,
-    color: "rgba(255,255,255,0.8)",
-    marginTop: 14,
-    letterSpacing: 0.4,
-  },
   sheet: {
     flexGrow: 1,
-    backgroundColor: "#fff8fb",
+    backgroundColor: colors.panel,
     borderTopLeftRadius: SCREEN_TOP_RADIUS,
     borderTopRightRadius: SCREEN_TOP_RADIUS,
     paddingHorizontal: 20,
@@ -388,10 +441,45 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
     marginTop: -12,
   },
-  sectionLabel: {
+  steps: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  stepConnector: {
+    flex: 1,
+    height: 2,
+    borderRadius: 1,
+  },
+  stepMarker: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
+    borderColor: "transparent",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepNumber: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
+  },
+  stepNumberActive: {
+    color: "#fff",
+  },
+  sectionLabel: {
+    fontFamily: "MontserratSemiBold",
+    fontSize: 15,
+    color: colors.muted,
     marginBottom: 10,
   },
   cards: {
@@ -419,12 +507,12 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   cardPunch: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
   radio: {
@@ -434,7 +522,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   input: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.input,
     marginBottom: 8,
   },
   balanceInput: {

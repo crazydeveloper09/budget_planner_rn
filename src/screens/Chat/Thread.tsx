@@ -1,3 +1,4 @@
+import type { AppColors } from "../../helpers/colors";
 import { useLanguage } from "../../i18n/language";
 import { useTranslation } from "../../i18n/messages";
 import { defaultChatTopics } from "../../db/chat";
@@ -24,7 +25,7 @@ import OwnerPicker from "../../components/OwnerPicker";
 import { useChat } from "../../contexts/ChatContext";
 import { useFinance } from "../../contexts/FinanceContext";
 import { useProfile } from "../../contexts/ProfileContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { ChatPlan, TransactionType } from "../../db/interfaces";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
 import { parseAmount } from "../../helpers/money";
@@ -46,6 +47,7 @@ function formatDay(iso: string, locale: string) {
 }
 
 const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
+  const styles = useThemeStyles(createStyles);
   const { locale } = useLanguage();
   const t = useTranslation();
   const { formatMoney } = useMoney();
@@ -53,7 +55,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors, accentFill, isDark } = useAccent();
   const { confirmIfOverBudget, budgetGuardModal } = useBudgetGuard();
   const { members, profile } = useProfile();
   const { entries } = useFinance();
@@ -66,6 +68,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
   const [planAmount, setPlanAmount] = useState("");
   const [planDate, setPlanDate] = useState(toIsoDate(new Date()));
   const [planMemberId, setPlanMemberId] = useState<number | null>(null);
+  const [planPayerId, setPlanPayerId] = useState<number | null>(null);
   const [dateOpen, setDateOpen] = useState(false);
   const showOwner = profile?.accountType === "family" || profile?.accountType === "business";
   const thread = useMemo(
@@ -96,6 +99,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
     setPlanAmount("");
     setPlanDate(toIsoDate(new Date()));
     setPlanMemberId(null);
+    setPlanPayerId(null);
     setDateOpen(false);
   };
 
@@ -104,7 +108,11 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
     setDraft("");
   };
 
+  const isFamilyPlan = profile?.accountType === "family";
+  const planWalletMember = planType === "expense" ? planPayerId : planMemberId;
+  const needsPlanWalletMember = isFamilyPlan && !members.some(member => member.id === planWalletMember);
   const onSendPlan = async () => {
+    if (needsPlanWalletMember) return;
     const amount = parseAmount(planAmount);
     if (!planType || !planCategory || amount === null) {
       Alert.alert(t("Uzupełnij plan"), t("Kategoria i kwota są potrzebne."));
@@ -127,6 +135,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
       amount,
       date: planDate,
       memberId: planMemberId,
+      payerMemberId: isFamilyPlan && planType === "expense" ? planPayerId : null,
       ownerName: showOwner ? ownerLabel(planMemberId, members) : undefined,
     };
     await sendPlan(topicId, plan);
@@ -150,7 +159,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
         ) : (
           thread.map((item) => (
             <View key={item.id} style={[styles.bubble, { backgroundColor: surfaces.surface }]}>
-              <Text style={styles.author}>{item.authorName}</Text>
+              <Text style={styles.author}>{item.authorName === "Ktoś z domu" ? t("Ktoś z domu") : item.authorName}</Text>
               {item.plan ? (
                 <View style={[styles.planCard, { borderColor: accent }]}>
                   <Text style={[styles.planKicker, { color: accent }]}>
@@ -165,7 +174,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
                       {t("Kto: {name}", {
                         name: item.plan.ownerName === "Wspólny" || (!item.plan.ownerName && !item.plan.memberId)
                           ? t("Wspólny")
-                          : item.plan.ownerName || ownerLabel(item.plan.memberId, members),
+                          : item.plan.ownerName || ownerLabel(item.plan.memberId, members, t("Wspólny")),
                       })}
                     </Text>
                   ) : null}
@@ -179,13 +188,13 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
       </ScrollView>
 
       {planType ? (
-        <View style={[styles.planForm, { backgroundColor: "#fff" }]}>
+        <View style={[styles.planForm, { backgroundColor: colors.background }]}>
           <View style={styles.planHead}>
             <Text style={styles.planFormTitle}>
               {t(planType === "expense" ? "Zaplanuj wydatek" : "Zaplanuj wpływ")}
             </Text>
             <Pressable accessibilityRole="button" accessibilityLabel={t("Zamknij")} onPress={resetPlan} hitSlop={8}>
-              <MaterialCommunityIcons name="close" size={20} color="#6b5f6a" />
+              <MaterialCommunityIcons name="close" size={20} color={colors.muted} />
             </Pressable>
           </View>
           <ScrollView
@@ -195,7 +204,12 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
             contentContainerStyle={styles.planScrollContent}
           >
             {showOwner ? (
-              <OwnerPicker members={members} value={planMemberId} onChange={setPlanMemberId} />
+              <>
+                <OwnerPicker members={members} value={planMemberId} onChange={setPlanMemberId} purpose={isFamilyPlan && planType === "income" ? "income" : "owner"} />
+                {isFamilyPlan && planType === "expense" ? (
+                  <OwnerPicker members={members} value={planPayerId} onChange={setPlanPayerId} purpose="payer" />
+                ) : null}
+              </>
             ) : null}
             <Text style={styles.fieldLabel}>{t("Data")}</Text>
             <Pressable
@@ -225,11 +239,11 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
               activeOutlineColor={accent}
             />
             <CategoryPicker type={planType} value={planCategory} onChange={setPlanCategory} />
-            <Pressable onPress={() => void onSendPlan()} style={[styles.sendPlan, { backgroundColor: accent }]}>
+            <Pressable disabled={needsPlanWalletMember} onPress={() => void onSendPlan()} style={[styles.sendPlan, { backgroundColor: accentFill, opacity: needsPlanWalletMember ? 0.45 : 1 }]}>
               <Text style={styles.sendPlanText}>{t("Wrzuć do budżetu i na czat")}</Text>
             </Pressable>
           </ScrollView>
-          <DateTimePickerModal
+          <DateTimePickerModal themeVariant={isDark ? "dark" : "light"}
             isVisible={dateOpen}
             mode="date"
             date={parsePickedDate(planDate)}
@@ -270,7 +284,7 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
               accessibilityLabel={t("Wyślij wiadomość")}
               onPress={() => void onSendText()}
               disabled={!draft.trim()}
-              style={[styles.send, { backgroundColor: accent, opacity: draft.trim() ? 1 : 0.5 }]}
+              style={[styles.send, { backgroundColor: accentFill, opacity: draft.trim() ? 1 : 0.5 }]}
             >
               <MaterialCommunityIcons name="send" size={18} color="#fff" />
             </Pressable>
@@ -282,13 +296,13 @@ const ThreadScreen: React.FC<Props> = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#fff" },
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
   thread: { padding: 16, paddingBottom: 24, gap: 10, flexGrow: 1 },
   empty: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#6b5f6a",
+    color: colors.muted,
     lineHeight: 20,
   },
   bubble: {
@@ -298,13 +312,13 @@ const styles = StyleSheet.create({
   author: {
     fontFamily: "MontserratSemiBold",
     fontSize: 12,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginBottom: 4,
   },
   body: {
     fontFamily: "PoppinsRegular",
     fontSize: 15,
-    color: "#1f1220",
+    color: colors.text,
   },
   planCard: {
     borderWidth: 1,
@@ -319,26 +333,26 @@ const styles = StyleSheet.create({
   planTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
     marginTop: 4,
   },
   planMeta: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
   composer: {
     padding: 12,
     borderTopWidth: 1,
-    borderTopColor: "#eadfe6",
-    backgroundColor: "#fff",
+    borderTopColor: colors.divider,
+    backgroundColor: colors.background,
   },
   planActions: { flexDirection: "row", gap: 10, marginBottom: 8 },
   planChip: { flexDirection: "row", alignItems: "center", gap: 4 },
   planChipText: { fontFamily: "MontserratSemiBold", fontSize: 13 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  draft: { flex: 1, backgroundColor: "#fff" },
+  draft: { flex: 1, backgroundColor: colors.input },
   send: {
     width: 44,
     height: 44,
@@ -348,7 +362,7 @@ const styles = StyleSheet.create({
   },
   planForm: {
     borderTopWidth: 1,
-    borderTopColor: "#eadfe6",
+    borderTopColor: colors.divider,
     maxHeight: "58%",
   },
   planHead: {
@@ -361,14 +375,14 @@ const styles = StyleSheet.create({
   planFormTitle: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   planScroll: { maxHeight: 420 },
   planScrollContent: { paddingHorizontal: 14, paddingBottom: 18 },
   fieldLabel: {
     fontFamily: "MontserratSemiBold",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 10,
     marginBottom: 6,
   },
@@ -384,9 +398,9 @@ const styles = StyleSheet.create({
   dateBtnText: {
     fontFamily: "PoppinsRegular",
     fontSize: 15,
-    color: "#1f1220",
+    color: colors.text,
   },
-  field: { marginTop: 8, backgroundColor: "#fff" },
+  field: { marginTop: 8, backgroundColor: colors.input },
   sendPlan: {
     marginTop: 12,
     borderRadius: 12,

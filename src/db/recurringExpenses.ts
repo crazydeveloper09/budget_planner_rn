@@ -3,7 +3,7 @@ import { toIsoDate } from "../helpers/dates";
 import { withDatabaseTransaction } from "./init";
 import { addTransaction, listTransactions } from "./transactions";
 
-export async function confirmRecurringExpense(userId: number, id: number, month: Date): Promise<void> {
+export async function confirmRecurringExpense(userId: number, id: number, month: Date, payerMemberId?: number | null): Promise<void> {
   await withDatabaseTransaction(async (database) => {
     const entries = await listTransactions(userId, database);
     const template = entries.find(item => item.id === id && item.regular && item.type === "expense");
@@ -15,6 +15,7 @@ export async function confirmRecurringExpense(userId: number, id: number, month:
     }
     await addTransaction(userId, {
       ...template,
+      payerMemberId: payerMemberId ?? template.payerMemberId,
       regular: false,
       date: toIsoDate(new Date()),
       recurringKey: recurringExpenseKey(template, month),

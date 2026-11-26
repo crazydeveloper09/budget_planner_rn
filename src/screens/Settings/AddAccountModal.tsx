@@ -1,34 +1,44 @@
+import type { AppColors } from "../../helpers/colors";
 import { useTranslation } from "../../i18n/messages";
 import { defaultCurrencyByLanguage, useLanguage } from "../../i18n/language";
 import React, { useRef, useState } from "react";
 import {
-  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
+  Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
   TextInput as NativeTextInput, View,
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Button, Text, TextInput } from "react-native-paper";
+import { Button, Checkbox, Text, TextInput } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import tinycolor from "tinycolor2";
 import CurrencyPicker from "../../components/CurrencyPicker";
+import PeopleEditor from "../../components/PeopleEditor";
 import { apiErrorMessage } from "../../contexts/AuthContext";
-import { useAccent } from "../../contexts/ThemeContext";
-import { AccountType } from "../../db/interfaces";
+import type { AddAccountInput } from "../../contexts/ProfileContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
+import type { AccountType, NewMember } from "../../db/interfaces";
 import { getAccountTypeConfig } from "../../helpers/accountTypes";
 import { parseAmount } from "../../helpers/money";
 
 type Props = {
   accountType: AccountType;
+  signedIn: boolean;
+  canLinkCloud: boolean;
   onClose: () => void;
-  onCreate: (input: { name: string; accountType: AccountType; currency: string; walletBalance: number }) => Promise<void>;
+  onCreate: (input: AddAccountInput) => Promise<void>;
 };
 
-export default function AddAccountModal({ accountType, onClose, onCreate }: Props) {
+export default function AddAccountModal({ accountType, signedIn, canLinkCloud, onClose, onCreate }: Props) {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { language } = useLanguage();
-  const { accent, surfaces } = useAccent();
+  const { accent, accentFill, surfaces, colors } = useAccent();
   const insets = useSafeAreaInsets();
   const account = getAccountTypeConfig(accountType);
-  const ink = tinycolor.mix(accent, "#1f1220", 48).toHexString();
+  const peopleType = accountType === "personal" ? null : accountType;
+  const [step, setStep] = useState<1 | 2>(1);
+  const [linkCloud, setLinkCloud] = useState(false);
+  const [cloudPassword, setCloudPassword] = useState("");
+  const [people, setPeople] = useState<NewMember[]>([]);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [name, setName] = useState("");
   const [balance, setBalance] = useState("");
   const [selectedCurrency, setCurrency] = useState<string>();
@@ -41,10 +51,19 @@ export default function AddAccountModal({ accountType, onClose, onCreate }: Prop
   const balanceInput = useRef<React.ComponentRef<typeof NativeTextInput>>(null);
   const walletBalance = parseAmount(balance);
   const invalidName = name.trim().length < 2;
-  const invalidBalance = walletBalance === null || !Number.isFinite(walletBalance);
+  const isFamily = accountType === "family";
+  const invalidBalance = !isFamily && walletBalance === null;
 
   const dismiss = () => {
     if (!submission.current) onClose();
+  };
+
+  const goToStep = (next: 1 | 2) => {
+    if (submission.current) return;
+    Keyboard.dismiss();
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    setError("");
+    setStep(next);
   };
 
   const submit = async () => {
@@ -59,13 +78,18 @@ export default function AddAccountModal({ accountType, onClose, onCreate }: Prop
       balanceInput.current?.focus();
       return;
     }
+    if (peopleType && step === 1) {
+      goToStep(2);
+      return;
+    }
+    if (linkCloud && !cloudPassword.trim()) return;
     submission.current = true;
     setSaving(true);
     try {
-      await onCreate({ name: name.trim(), accountType, currency, walletBalance });
+      await onCreate({ name: name.trim(), accountType, currency, walletBalance: isFamily ? null : walletBalance, members: people, cloudPassword: linkCloud ? cloudPassword.trim() : undefined });
       onClose();
     } catch (cause) {
-      setError(apiErrorMessage(cause, t("Nie udało się utworzyć konta. Spróbuj ponownie.")));
+      setError(apiErrorMessage(cause, t("Nie udało się utworzyć konta. Spróbuj ponownie."), t));
     } finally {
       submission.current = false;
       setSaving(false);
@@ -73,7 +97,7 @@ export default function AddAccountModal({ accountType, onClose, onCreate }: Prop
   };
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={dismiss}>
+    <Modal visible transparent animationType="fade" onRequestClose={() => step === 2 ? goToStep(1) : dismiss()}>
       <KeyboardAvoidingView
         style={[
           styles.overlay,
@@ -83,9 +107,9 @@ export default function AddAccountModal({ accountType, onClose, onCreate }: Prop
       >
         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={dismiss} />
         <View style={styles.sheet} accessibilityViewIsModal>
-          <ScrollView bounces={false} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={scroll} bounces={false} keyboardShouldPersistTaps="handled">
             <View style={[styles.hero, { backgroundColor: surfaces.surfaceStrong }]}>
-              <View style={[styles.emblem, { backgroundColor: ink }]}>
+              <View style={[styles.emblem, { backgroundColor: accentFill }]}>
                 <MaterialCommunityIcons name={account.icon} size={26} color="#fff" />
               </View>
               <Pressable
@@ -94,77 +118,131 @@ export default function AddAccountModal({ accountType, onClose, onCreate }: Prop
                 accessibilityState={{ disabled: saving }}
                 disabled={saving}
                 onPress={dismiss}
-                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.close,
+                  { backgroundColor: pressed ? surfaces.border : surfaces.surface },
+                ]}
               >
-                <MaterialCommunityIcons name="close" size={22} color={ink} />
+                <MaterialCommunityIcons name="close" size={22} color={accent} />
               </Pressable>
-              <Text variant="headlineSmall" accessibilityRole="header" style={[styles.title, { color: ink }]}>
+              {peopleType ? <Text style={styles.step}>{t("Krok {step} z {total}", { step, total: 2 })}</Text> : null}
+              <Text variant="headlineSmall" accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
                 {t(`Nowe ${account.title.toLowerCase()}`)}
               </Text>
               <Text style={styles.description}>{t(account.description)}</Text>
             </View>
 
             <View style={styles.form}>
-              <View style={styles.field}>
-                <TextInput
-                  ref={nameInput}
-                  mode="outlined"
-                  label={t(account.nameLabel)}
-                  accessibilityLabel={t(account.nameLabel)}
-                  placeholder={t(account.namePlaceholder)}
-                  value={name}
-                  onChangeText={setName}
-                  editable={!saving}
-                  error={attempted && invalidName}
-                  returnKeyType="next"
-                  onSubmitEditing={() => balanceInput.current?.focus()}
-                  style={styles.input}
-                  outlineStyle={styles.outline}
-                  outlineColor={surfaces.border}
-                  activeOutlineColor={ink}
-                />
-                {attempted && invalidName && (
-                  <Text accessibilityRole="alert" style={styles.error}>{t("Wpisz co najmniej 2 znaki.")}</Text>
-                )}
-              </View>
+              {step === 1 ? (
+                <>
+                  <View style={styles.field}>
+                    <TextInput
+                      ref={nameInput}
+                      mode="outlined"
+                      label={t(account.nameLabel)}
+                      accessibilityLabel={t(account.nameLabel)}
+                      placeholder={t(account.namePlaceholder)}
+                      value={name}
+                      onChangeText={setName}
+                      editable={!saving}
+                      error={attempted && invalidName}
+                      returnKeyType={isFamily ? "done" : "next"}
+                      onSubmitEditing={isFamily ? undefined : () => balanceInput.current?.focus()}
+                      style={styles.input}
+                      outlineStyle={styles.outline}
+                      outlineColor={surfaces.border}
+                      activeOutlineColor={accent}
+                    />
+                    {attempted && invalidName && (
+                      <Text accessibilityRole="alert" style={styles.error}>{t("Wpisz co najmniej 2 znaki.")}</Text>
+                    )}
+                  </View>
 
-              <View style={styles.balanceFields}>
-                <CurrencyPicker value={currency} onChange={setCurrency} disabled={saving} />
-                <View style={styles.field}>
-                  <TextInput
-                    ref={balanceInput}
-                    mode="outlined"
-                    label={t("Saldo początkowe")}
-                    accessibilityLabel={`${t("Saldo początkowe")} (${currency})`}
-                    placeholder="0,00"
-                    value={balance}
-                    onChangeText={setBalance}
-                    editable={!saving}
-                    error={attempted && invalidBalance}
-                    keyboardType="decimal-pad"
-                    right={<TextInput.Affix text={currency} textStyle={styles.currency} />}
-                    style={styles.input}
-                    outlineStyle={styles.outline}
-                    outlineColor={surfaces.border}
-                    activeOutlineColor={ink}
+                  <View style={styles.balanceFields}>
+                    <CurrencyPicker value={currency} onChange={setCurrency} disabled={saving} />
+                    {!isFamily ? (
+                      <View style={styles.field}>
+                        <TextInput
+                          ref={balanceInput}
+                          mode="outlined"
+                          label={t("Saldo początkowe")}
+                          accessibilityLabel={`${t("Saldo początkowe")} (${currency})`}
+                          placeholder="0,00"
+                          value={balance}
+                          onChangeText={setBalance}
+                          editable={!saving}
+                          error={attempted && invalidBalance}
+                          keyboardType="decimal-pad"
+                          right={<TextInput.Affix text={currency} textStyle={styles.currency} />}
+                          style={styles.input}
+                          outlineStyle={styles.outline}
+                          outlineColor={surfaces.border}
+                          activeOutlineColor={accent}
+                        />
+                        <Text
+                          accessibilityRole={attempted && invalidBalance ? "alert" : undefined}
+                          style={attempted && invalidBalance ? styles.error : styles.hint}
+                        >
+                          {attempted && invalidBalance
+                            ? t("Wpisz kwotę równą zero lub większą.")
+                            : t("Wpisz dostępne środki. Możesz zacząć od zera.")}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </>
+              ) : peopleType ? (
+                <>
+                  <Text style={styles.description}>{t(peopleType === "family"
+                    ? "Dodaj bliskich i ustaw ich dzienne limity. Możesz to zrobić także później w profilu."
+                    : "Dodaj pracowników i ich wypłaty. Możesz to zrobić także później w profilu.")}</Text>
+                  <PeopleEditor
+                    accountType={peopleType}
+                    currency={currency}
+                    people={people}
+                    readOnly={saving}
+                    onAdd={person => setPeople(current => [...current, person])}
+                    onRemove={index => setPeople(current => current.filter((_, itemIndex) => itemIndex !== index))}
                   />
-                  <Text
-                    accessibilityRole={attempted && invalidBalance ? "alert" : undefined}
-                    style={attempted && invalidBalance ? styles.error : styles.hint}
-                  >
-                    {attempted && invalidBalance
-                      ? t("Wpisz kwotę równą zero lub większą.")
-                      : t("Wpisz dostępne środki. Możesz zacząć od zera.")}
-                  </Text>
-                </View>
-              </View>
+                </>
+              ) : null}
+
+              {canLinkCloud && (!peopleType || step === 2) ? (
+                <>
+                  <Checkbox.Item
+                    label={t("Dopisz do aktualnego konta w chmurze")}
+                    status={linkCloud ? "checked" : "unchecked"}
+                    onPress={() => setLinkCloud(checked => !checked)}
+                    disabled={saving}
+                    color={accent}
+                  />
+                  {linkCloud ? (
+                    <TextInput
+                      mode="outlined"
+                      label={t("Hasło do aktualnego konta w chmurze")}
+                      value={cloudPassword}
+                      onChangeText={setCloudPassword}
+                      secureTextEntry
+                      autoCapitalize="none"
+                      autoComplete="current-password"
+                      editable={!saving}
+                      error={attempted && !cloudPassword.trim()}
+                      outlineColor={surfaces.border}
+                      activeOutlineColor={accent}
+                    />
+                  ) : null}
+                </>
+              ) : null}
+              {signedIn && !linkCloud && (!peopleType || step === 2) ? (
+                <Text style={styles.hint}>{t("Nowy budżet otworzy się bez zalogowanej chmury. Możesz zalogować go osobno.")}</Text>
+              ) : null}
 
               {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
               <Button
                 mode="contained"
                 icon="arrow-right"
-                buttonColor={ink}
+                buttonColor={accentFill}
                 textColor="#fff"
                 style={styles.action}
                 contentStyle={styles.actionContent}
@@ -173,8 +251,9 @@ export default function AddAccountModal({ accountType, onClose, onCreate }: Prop
                 disabled={saving}
                 onPress={submit}
               >
-                {saving ? t("Tworzenie konta…") : t("Utwórz i przełącz")}
+                {saving ? t("Tworzenie konta…") : t(peopleType && step === 1 ? "Dalej" : "Utwórz i przełącz")}
               </Button>
+              {step === 2 ? <Button onPress={() => goToStep(1)} disabled={saving} textColor={accent}>{t("Wstecz")}</Button> : null}
             </View>
           </ScrollView>
         </View>
@@ -183,13 +262,13 @@ export default function AddAccountModal({ accountType, onClose, onCreate }: Prop
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
     alignItems: "center",
     paddingHorizontal: 12,
-    backgroundColor: "rgba(28, 18, 31, 0.58)",
+    backgroundColor: colors.overlay,
   },
   sheet: {
     width: "100%",
@@ -198,7 +277,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     borderRadius: 28,
     overflow: "hidden",
-    backgroundColor: "#fff",
+    backgroundColor: colors.background,
   },
   hero: {
     padding: 22,
@@ -222,21 +301,20 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(255,255,255,0.72)",
     alignItems: "center",
     justifyContent: "center",
   },
-  pressed: { opacity: 0.65 },
   title: { fontFamily: "MontserratSemiBold" },
-  description: { fontFamily: "PoppinsRegular", color: "#514353", fontSize: 13 },
+  step: { fontFamily: "MontserratSemiBold", color: colors.muted, fontSize: 12 },
+  description: { fontFamily: "PoppinsRegular", color: colors.secondary, fontSize: 13 },
   form: { padding: 20, gap: 16 },
   field: { gap: 5 },
   balanceFields: { gap: 10 },
-  input: { backgroundColor: "#fff" },
+  input: { backgroundColor: colors.input },
   outline: { borderRadius: 14 },
-  currency: { color: "#514353", fontFamily: "MontserratSemiBold" },
-  hint: { color: "#635665", fontSize: 12, lineHeight: 18, marginHorizontal: 4 },
-  error: { color: "#a12639", fontSize: 13, lineHeight: 19, marginHorizontal: 4 },
+  currency: { color: colors.secondary, fontFamily: "MontserratSemiBold" },
+  hint: { color: colors.muted, fontSize: 12, lineHeight: 18, marginHorizontal: 4 },
+  error: { color: colors.negative, fontSize: 13, lineHeight: 19, marginHorizontal: 4 },
   action: { borderRadius: 15, marginTop: 2 },
   actionContent: { minHeight: 52, flexDirection: "row-reverse" },
   actionLabel: { fontFamily: "MontserratSemiBold", fontSize: 14 },

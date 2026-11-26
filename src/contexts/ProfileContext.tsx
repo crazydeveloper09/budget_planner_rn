@@ -1,19 +1,20 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { AccountType, Goal, Member, NewMember, User } from "../db/interfaces";
-import { initDb } from "../db/init";
+import { initDb, withDatabaseTransaction } from "../db/init";
 import {
   addGoal as insertGoal,
   listGoals,
   removeGoal as deleteGoal,
   updateGoal as patchGoal,
 } from "../db/goals";
-import { updateMemberDailySaldo, addMember as insertMember, addMembers, listMembers, removeMember as deleteMember } from "../db/members";
+import { updateMemberDailySaldo, addMemberWithWallet, addMembers, listMembers, setFamilyWalletBalance, removeMember as deleteMember } from "../db/members";
 import {
   createProfile,
   getProfile,
   listProfiles,
   setActiveProfileId,
+  setCloudProfileId,
   updateProfile,
 } from "../db/profile";
 import { listChatMessages, listChatTopics } from "../db/chat";
@@ -22,13 +23,23 @@ import { listTransactions } from "../db/transactions";
 import { monthKey, toIsoDate } from "../helpers/dates";
 import { applyMonthlyRecurringIfDue } from "../helpers/monthlyRecurring";
 import { withTimeout } from "../helpers/withTimeout";
-import { tokenKey } from "../auth/profileSession";
+import { boundProfileId, migrateLegacySession, tokenKey } from "../auth/profileSession";
 import * as SecureStore from "expo-secure-store";
 import { pullCloudBudgetIntoSqlite } from "../sync/budget";
 import { connectLiveSync, disconnectLiveSync } from "../sync/liveSocket";
 import { useAuth } from "./AuthContext";
 import { hasInternet, watchInternet } from "../sync/connectivity";
+import { sessionSignal } from "../api/client";
 import { hasPendingBudget } from "../sync/pendingBudget";
+
+export type AddAccountInput = {
+  name: string;
+  accountType: AccountType;
+  currency: string;
+  walletBalance: number | null;
+  members?: NewMember[];
+  cloudPassword?: string;
+};
 
 type ProfileContextValue = {
   profile: User | null;
@@ -47,13 +58,9 @@ type ProfileContextValue = {
     walletBalance?: number | null;
   }) => Promise<void>;
   switchAccount: (id: number) => Promise<void>;
-  addAccount: (input: {
-    name: string;
-    accountType: AccountType;
-    currency: string;
-    walletBalance: number;
-  }) => Promise<void>;
+  addAccount: (input: AddAccountInput) => Promise<void>;
   setMemberDailySaldo: (id: number, amount: number) => Promise<void>;
+  setMemberWalletBalance: (id: number, amount: number) => Promise<void>;
   addMember: (member: NewMember) => Promise<Member | undefined>;
   removeMember: (id: number) => Promise<void>;
   setWalletBalance: (amount: number) => Promise<void>;
@@ -70,7 +77,7 @@ type ProfileContextValue = {
 const ProfileContext = createContext<ProfileContextValue | undefined>(undefined);
 
 export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isReady: authReady, user, household, createHousehold, pushBudget, activateForProfile } = useAuth();
+  const { isReady: authReady, user, household, createHousehold, prepareLinkedBudget, pushBudget, activateForProfile } = useAuth();
   const [profile, setProfile] = useState<User | null>(null);
   const [profiles, setProfiles] = useState<User[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -78,7 +85,8 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isReady, setIsReady] = useState(false);
   const [ledgerStamp, setLedgerStamp] = useState(0);
   const snapshotRef = useRef("");
-  const pullingRef = useRef(false);
+  const switchingRef = useRef(false);
+  const pullingRef = useRef<AbortSignal | null>(null);
   const pullAgainRef = useRef(false);
   const canAdmin = user?.role !== "member";
 
@@ -108,6 +116,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
         entry.amount,
         entry.regular,
         entry.memberId,
+        entry.payerMemberId,
       ]),
       chat: { topics, messages },
       receipts: receipts.map((item) => [item.id, item.entryId, item.fileName, item.createdAt]),
@@ -127,27 +136,30 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return existing;
   }, [loadFromSqlite, snapshotOf]);
 
+  const activeSignal = sessionSignal();
+  const authProfileId = boundProfileId();
   const pullLive = useCallback(async () => {
-    if (!user || !(await hasInternet())) return;
-    if (pullingRef.current) {
+    const signal = activeSignal;
+    const profileId = authProfileId;
+    if (!user || !household || profileId == null || !(await hasInternet()) || signal.aborted) return;
+    if (pullingRef.current === signal) {
       pullAgainRef.current = true;
       return;
     }
-    pullingRef.current = true;
+    pullingRef.current = signal;
     try {
       do {
         pullAgainRef.current = false;
-        const active = await getProfile();
-        if (active && await hasPendingBudget(active.id)) await pushBudget();
-        await pullCloudBudgetIntoSqlite(applySqlite);
-        await applySqlite();
-      } while (pullAgainRef.current);
+        if (await hasPendingBudget(profileId)) await pushBudget();
+        await pullCloudBudgetIntoSqlite({ profileId, householdId: household.id, accountType: household.accountType, signal }, applySqlite);
+        if (!signal.aborted) await applySqlite();
+      } while (pullAgainRef.current && !signal.aborted);
     } catch {
       // offline: keep local replica
     } finally {
-      pullingRef.current = false;
+      if (pullingRef.current === signal) pullingRef.current = null;
     }
-  }, [applySqlite, user?.id, pushBudget]);
+  }, [applySqlite, user?.id, household?.id, household?.accountType, pushBudget, activeSignal, authProfileId]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -158,7 +170,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
         await withTimeout(initDb(), 6000, "db");
 
         let { existing, existingMembers, existingGoals, all } = await loadFromSqlite();
-        if (!existing && household && user?.role === "member") {
+        if (!existing && household && user) {
           existing = await createProfile(
             {
               name: household.name,
@@ -166,6 +178,8 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
             },
             { linkCloud: true }
           );
+          await migrateLegacySession(existing.id);
+          await activateForProfile(existing.id);
           existingMembers = [];
           existingGoals = [];
           all = [existing];
@@ -187,9 +201,6 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       try {
         if (!isMounted) return;
-        const { existing } = await loadFromSqlite();
-        if (existing) await activateForProfile(existing.id);
-        if (!isMounted) return;
 
         const posted = await applyMonthlyRecurringIfDue();
         if (posted && isMounted) {
@@ -207,7 +218,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [authReady, household?.id, user?.id, user?.role, activateForProfile, loadFromSqlite, pushBudget, snapshotOf]);
 
   useEffect(() => {
-    if (!isReady || !user || !household?.id) return;
+    if (!isReady || !user || !household?.id || profile?.id !== authProfileId || profile?.accountType !== household.accountType) return;
 
     let cancelled = false;
     let online = false;
@@ -249,7 +260,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
       disconnectLiveSync();
       sub.remove();
     };
-  }, [isReady, user?.id, household?.id, pullLive, pushBudget, applySqlite]);
+  }, [isReady, user?.id, household?.id, household?.accountType, profile?.id, profile?.accountType, authProfileId, pullLive, pushBudget, applySqlite]);
 
   const completeOnboarding = useCallback(async (input: {
     name: string;
@@ -267,38 +278,32 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const existing = await getProfile();
     const entries = existing ? await listTransactions(existing.id) : [];
     const afterId = entries.reduce((max, entry) => Math.max(max, entry.id), 0);
-    const walletBalance = input.walletBalance ?? null;
-    const created =
-      existing
-        ? (await updateProfile(existing.id, {
-            name: input.name,
-            accountType: input.accountType,
-            currency: input.currency,
-            walletBalance,
-            recordWalletChange: true,
-            walletSetOn: walletBalance == null ? null : toIsoDate(new Date()),
-            walletAfterId: afterId,
-            walletRecurringMonth: monthKey(),
-          })) ?? existing
-        : await createProfile(
-            {
-              name: input.name,
-              accountType: input.accountType,
-              currency: input.currency,
-              walletBalance,
-              walletSetOn: walletBalance == null ? null : toIsoDate(new Date()),
-              walletAfterId: afterId,
-              walletRecurringMonth: monthKey(),
-            },
-            { linkCloud: true }
-          );
+    const walletBalance = input.accountType === "family" ? null : input.walletBalance ?? null;
+    const walletInput = {
+      name: input.name,
+      accountType: input.accountType,
+      currency: input.currency,
+      walletBalance,
+      walletSetOn: walletBalance == null ? null : toIsoDate(new Date()),
+      walletAfterId: afterId,
+      walletRecurringMonth: monthKey(),
+    };
+    const { created, savedMembers } = existing
+      ? {
+          created: (await updateProfile(existing.id, { ...walletInput, recordWalletChange: true })) ?? existing,
+          savedMembers: await listMembers(existing.id),
+        }
+      : await withDatabaseTransaction(async database => {
+          const created = await createProfile(walletInput, undefined, database);
+          const savedMembers = await addMembers(created.id, input.members ?? [], database);
+          return { created, savedMembers };
+        });
+    if (!existing) {
+      await setActiveProfileId(created.id);
+      await setCloudProfileId(created.id);
+      if (user) await migrateLegacySession(created.id);
+    }
     await activateForProfile(created.id);
-    const savedMembers =
-      existing
-        ? await listMembers(created.id)
-        : input.members?.length
-          ? await addMembers(created.id, input.members)
-          : [];
     setProfile(created);
     setProfiles(await listProfiles());
     setMembers(savedMembers);
@@ -332,47 +337,59 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const switchAccount = useCallback(
     async (id: number) => {
-      disconnectLiveSync();
-      await setActiveProfileId(id);
-      await activateForProfile(id);
-      await applyActive();
+      if (switchingRef.current) return;
+      switchingRef.current = true;
+      try {
+        await activateForProfile(id);
+        await applyActive();
+      } finally {
+        switchingRef.current = false;
+      }
     },
     [activateForProfile, applyActive]
   );
 
   const addAccount = useCallback(
-    async (input: { name: string; accountType: AccountType; currency: string; walletBalance: number }) => {
-      const existingOfType = (await listProfiles()).find((item) => item.accountType === input.accountType);
-      if (existingOfType) {
-        await switchAccount(existingOfType.id);
-        return;
-      }
-      const created = await createProfile({
-        name: input.name,
-        accountType: input.accountType,
-        currency: input.currency,
-        walletBalance: input.walletBalance,
-        walletSetOn: toIsoDate(new Date()),
-        walletAfterId: 0,
-        walletRecurringMonth: monthKey(),
+    async (input: AddAccountInput) => {
+      const linkBudget = input.cloudPassword
+        ? await prepareLinkedBudget({ name: input.name, accountType: input.accountType, password: input.cloudPassword })
+        : null;
+      const id = await withDatabaseTransaction(async database => {
+        const existing = (await listProfiles(database)).find(profile => profile.accountType === input.accountType);
+        if (existing) return existing.id;
+        const people = (input.members ?? []).filter(person =>
+          input.accountType === "family" && person.role === "family" ||
+          input.accountType === "business" && person.role === "employee"
+        );
+        const created = await createProfile({
+          name: input.name,
+          accountType: input.accountType,
+          currency: input.currency,
+          walletBalance: input.accountType === "family" ? null : input.walletBalance,
+          walletSetOn: input.accountType === "family" ? null : toIsoDate(new Date()),
+          walletAfterId: 0,
+          walletRecurringMonth: monthKey(),
+        }, undefined, database);
+        await addMembers(created.id, people, database);
+        return created.id;
       });
-      await activateForProfile(created.id);
-      await applyActive();
+      if (linkBudget) await linkBudget(id);
+      await switchAccount(id);
     },
-    [activateForProfile, applyActive, switchAccount]
+    [prepareLinkedBudget, switchAccount]
   );
 
   const addMember = useCallback(async (member: NewMember) => {
     if (!profile) return;
-    const created = await insertMember(profile.id, member);
-    setMembers((current) => [...current, created]);
+    const created = await addMemberWithWallet(profile.id, member);
+    await applySqlite();
     try {
       await pushBudget();
     } catch {
       // local member is already saved
     }
     return created;
-  }, [profile, pushBudget]);
+  }, [profile, applySqlite, pushBudget]);
 
   const setMemberDailySaldo = useCallback(async (id: number, amount: number) => {
     if (!profile || !canAdmin || !members.some(member => member.id === id && member.role === "family")) return;
@@ -385,8 +402,16 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [profile, canAdmin, members, pushBudget]);
 
+  const setMemberWalletBalance = useCallback(async (id: number, amount: number) => {
+    if (!profile || profile.accountType !== "family" || !canAdmin) return;
+    await setFamilyWalletBalance(profile.id, id, amount);
+    await applySqlite();
+    try { await pushBudget(); } catch { /* local balance is saved */ }
+  }, [profile, canAdmin, applySqlite, pushBudget]);
+
   const setWalletBalance = useCallback(async (amount: number) => {
     if (!profile) return;
+    if (profile.accountType === "family") return;
     const entries = await listTransactions(profile.id);
     const afterId = entries.reduce((max, entry) => Math.max(max, entry.id), 0);
     const updated = await updateProfile(profile.id, {
@@ -497,9 +522,13 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [pushBudget]);
 
+  const activeProfile = useMemo(() => profile?.accountType === "family"
+    ? { ...profile, walletMembers: members.filter(member => member.userId === profile.id) }
+    : profile, [profile, members]);
+
   const value = useMemo(
     () => ({
-      profile,
+      profile: activeProfile,
       profiles,
       members,
       goals,
@@ -512,6 +541,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
       addAccount,
       addMember,
       setMemberDailySaldo,
+      setMemberWalletBalance,
       removeMember,
       setWalletBalance,
       setDailySaldo,
@@ -521,7 +551,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
       removeGoal,
     }),
     [
-      profile,
+      activeProfile,
       profiles,
       members,
       goals,
@@ -534,6 +564,7 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
       addAccount,
       addMember,
       setMemberDailySaldo,
+      setMemberWalletBalance,
       removeMember,
       setWalletBalance,
       setDailySaldo,

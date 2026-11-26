@@ -1,3 +1,4 @@
+import type { AppColors } from "../../helpers/colors";
 import { useTranslation } from "../../i18n/messages";
 import React, { useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -6,13 +7,14 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useChat } from "../../contexts/ChatContext";
 import { useProfile } from "../../contexts/ProfileContext";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { defaultChatTopics } from "../../db/chat";
 import type { ChatStackParams } from "../../navigators/Chat";
 
 const TopicsScreen: React.FC<NativeStackScreenProps<ChatStackParams, "ChatTopics">> = ({ navigation }) => {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, accentFill } = useAccent();
   const { topics, messages, addTopic } = useChat();
   const { profile } = useProfile();
   const defaults = defaultChatTopics(profile?.accountType ?? "family");
@@ -56,7 +58,7 @@ const TopicsScreen: React.FC<NativeStackScreenProps<ChatStackParams, "ChatTopics
           }
           style={[styles.card, { backgroundColor: surfaces.surface }]}
         >
-          <View style={[styles.icon, { backgroundColor: accent }]}>
+          <View style={[styles.icon, { backgroundColor: accentFill }]}>
             <MaterialCommunityIcons name="pound" size={20} color="#fff" />
           </View>
           <View style={styles.copy}>
@@ -82,7 +84,7 @@ const TopicsScreen: React.FC<NativeStackScreenProps<ChatStackParams, "ChatTopics
             outlineColor={surfaces.border}
             activeOutlineColor={accent}
           />
-          <Pressable onPress={() => void onAdd()} style={[styles.addBtn, { backgroundColor: accent }]}>
+          <Pressable onPress={() => void onAdd()} style={[styles.addBtn, { backgroundColor: accentFill }]}>
             <Text style={styles.addBtnText}>{t("Dodaj temat")}</Text>
           </Pressable>
         </View>
@@ -97,14 +99,14 @@ const TopicsScreen: React.FC<NativeStackScreenProps<ChatStackParams, "ChatTopics
   );
 };
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: "#fff" },
-  container: { flex: 1, backgroundColor: "#fff" },
+const createStyles = (colors: AppColors) => StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, paddingBottom: 120 },
   deck: {
     fontFamily: "PoppinsRegular",
     fontSize: 14,
-    color: "#6b5f6a",
+    color: colors.muted,
     lineHeight: 20,
     marginBottom: 16,
   },
@@ -127,12 +129,12 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: "MontserratSemiBold",
     fontSize: 16,
-    color: "#1f1220",
+    color: colors.text,
   },
   preview: {
     fontFamily: "PoppinsRegular",
     fontSize: 13,
-    color: "#6b5f6a",
+    color: colors.muted,
     marginTop: 2,
   },
   newLink: {
@@ -146,7 +148,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   form: { marginTop: 8 },
-  input: { marginBottom: 10, backgroundColor: "#fff" },
+  input: { marginBottom: 10, backgroundColor: colors.input },
   addBtn: {
     borderRadius: 12,
     paddingVertical: 12,

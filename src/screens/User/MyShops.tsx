@@ -1,19 +1,21 @@
-import { useTranslation } from "../../i18n/messages";
+import type { AppColors } from "../../helpers/colors";
+import { hasTranslation, useTranslation } from "../../i18n/messages";
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button, HelperText, IconButton, Text, TextInput } from "react-native-paper";
 import CategoryPicker from "../../components/CategoryPicker";
-import { useAccent } from "../../contexts/ThemeContext";
+import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { EXPENSE_CATEGORIES } from "../../helpers/categories";
 import { useProfile } from "../../contexts/ProfileContext";
 import { addShop, readShops, Shop, shopGroups } from "../../helpers/shops";
 
 function ShopForm({ profileId }: { profileId: number }) {
+  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const navigation = useNavigation();
-  const { accent, surfaces } = useAccent();
+  const { accent, surfaces, colors, accentFill } = useAccent();
   const [infoOpen, setInfoOpen] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
   const [open, setOpen] = useState(false);
@@ -35,7 +37,7 @@ function ShopForm({ profileId }: { profileId: number }) {
         </View>
       ),
     });
-  }, [navigation, loaded]);
+  }, [navigation, loaded, t]);
 
   useEffect(() => {
     let active = true;
@@ -74,7 +76,7 @@ function ShopForm({ profileId }: { profileId: number }) {
       setName("");
       setCategory("");
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Nie udało się zapisać sklepu.");
+      setError(failure instanceof Error && hasTranslation(failure.message) ? failure.message : "Nie udało się zapisać sklepu.");
     } finally {
       pending.current = false;
       setSaving(false);
@@ -90,7 +92,7 @@ function ShopForm({ profileId }: { profileId: number }) {
   return (
     <>
       <ScrollView contentContainerStyle={styles.content}>
-        {loadError ? <Text accessibilityRole="alert">{loadError}</Text> : null}
+        {loadError ? <Text accessibilityRole="alert">{t(loadError)}</Text> : null}
         {loaded && !shops.length && (
           <View style={[styles.empty, { backgroundColor: surfaces.surface, borderColor: surfaces.border }]}>
             <View style={[styles.icon, { backgroundColor: surfaces.surfaceStrong }]}>
@@ -125,10 +127,10 @@ function ShopForm({ profileId }: { profileId: number }) {
             </View>
             <ScrollView contentContainerStyle={styles.form}>
               <View style={[styles.infoCard, { backgroundColor: surfaces.surface }]}>
-                <View style={[styles.icon, { backgroundColor: "#fff" }]}>
+                <View style={[styles.icon, { backgroundColor: colors.background }]}>
                   <MaterialCommunityIcons name="store-outline" size={23} color={accent} />
                 </View>
-                <Text style={styles.infoCopy}>Dodaj własne sklepy, aby pojawiały się w podpowiedziach podczas wpisywania nazwy wydatku.</Text>
+                <Text style={styles.infoCopy}>{t("Dodaj własne sklepy, aby pojawiały się w podpowiedziach podczas wpisywania nazwy wydatku.")}</Text>
               </View>
               <Button
                 mode="outlined"
@@ -137,7 +139,7 @@ function ShopForm({ profileId }: { profileId: number }) {
                 accessibilityState={{ expanded: showCatalog }}
                 onPress={() => setShowCatalog(!showCatalog)}
               >
-                {showCatalog ? "Ukryj domyślne sklepy" : "Pokaż domyślne sklepy"}
+                {showCatalog ? t("Ukryj domyślne sklepy") : t("Pokaż domyślne sklepy")}
               </Button>
               {showCatalog && shopGroups([]).map(group => (
                 <View key={group.category} style={[styles.card, styles.catalogGroup, { borderColor: surfaces.border }]}>
@@ -179,8 +181,8 @@ function ShopForm({ profileId }: { profileId: number }) {
               <CategoryPicker type="expense" value={category} onChange={setCategory} />
             </ScrollView>
             <View style={[styles.actions, { borderTopColor: surfaces.border }]}>
-              {error ? <HelperText type="error" visible padding="none" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{error}</HelperText> : null}
-              <Button mode="contained" buttonColor={accent} icon="check" contentStyle={styles.saveButton} disabled={!loaded || !name.trim() || !category || saving} loading={saving} onPress={save}>
+              {error ? <HelperText type="error" visible padding="none" accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>{t(error)}</HelperText> : null}
+              <Button mode="contained" buttonColor={accentFill} textColor="#fff" icon="check" contentStyle={styles.saveButton} disabled={!loaded || !name.trim() || !category || saving} loading={saving} onPress={save}>
                 {t("Dodaj sklep")}
               </Button>
             </View>
@@ -196,7 +198,7 @@ export default function MyShopsScreen() {
   return profile ? <ShopForm key={profile.id} profileId={profile.id} /> : null;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
   content: { padding: 20, gap: 14 },
   card: { borderRadius: 18, borderWidth: 1, overflow: "hidden" },
   groupHeader: { flexDirection: "row", alignItems: "center", padding: 12, gap: 12 },
@@ -204,7 +206,7 @@ const styles = StyleSheet.create({
   icon: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   shopRow: { minHeight: 48, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
   empty: { alignItems: "center", padding: 24, gap: 12, borderRadius: 18, borderWidth: 1 },
-  overlay: { flex: 1, justifyContent: "center", padding: 20, backgroundColor: "rgba(31,18,32,0.48)" },
+  overlay: { flex: 1, justifyContent: "center", padding: 20, backgroundColor: colors.overlay },
   headerButtons: { flexDirection: "row", alignItems: "center" },
   infoButton: { margin: 0 },
   infoCard: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 16 },
@@ -215,7 +217,7 @@ const styles = StyleSheet.create({
   shopTag: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 },
   catalogTitle: { fontFamily: "MontserratSemiBold" },
   headerAdd: { margin: 0, marginRight: -8 },
-  dialog: { backgroundColor: "#fff", borderRadius: 24, maxHeight: "90%", width: "100%", maxWidth: 520, alignSelf: "center", overflow: "hidden" },
+  dialog: { backgroundColor: colors.panel, borderRadius: 24, maxHeight: "90%", width: "100%", maxWidth: 520, alignSelf: "center", overflow: "hidden" },
   header: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   dialogTitle: { flex: 1, fontFamily: "MontserratSemiBold" },
   form: { paddingHorizontal: 16, paddingVertical: 8, gap: 16 },

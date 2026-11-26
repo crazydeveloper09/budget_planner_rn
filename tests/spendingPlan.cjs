@@ -45,7 +45,10 @@ assert.equal(spendingPlan(profile, [entry({ type: 'expense' }), entry({ id: 2, r
 const { dailyLimitAmount } = load('src/helpers/dailyLeftover.ts');
 const familyGoal = dailyLimitAmount({ ...profile, accountType: 'family' }, [{ dailySaldo: 30 }, { dailySaldo: 50 }, { dailySaldo: null }]);
 assert.equal(familyGoal, 80, 'Family goal aggregates all member limits');
-const familyPlan = spendingPlan({ ...profile, accountType: 'family' }, [entry()], new Date(2026, 10, 3));
+const familyPlan = spendingPlan({
+  ...profile, accountType: 'family',
+  walletMembers: [{ id: 1, role: 'family', walletBalance: 1800 }, { id: 2, role: 'family', walletBalance: 1000 }],
+}, [entry({ memberId: 1 })], new Date(2026, 10, 3));
 assert.equal(assessDailyGoal(familyPlan.month, familyGoal, familyPlan.spentToday).savings, 560);
 assert.equal(assessDailyGoal(familyPlan.next, familyGoal, familyPlan.spentToday).savings, 2240);
 const { walletHistoryDays } = load('src/helpers/walletHistory.ts');
@@ -174,6 +177,8 @@ assert.equal(goalLimitScenario(0, null, 1000, 0, null, '2026-11-04').date, null)
   const writes = [];
   const { updateMemberDailySaldo } = load('src/db/members.ts', {
     './init': { getDb: async () => ({ runAsync: async (sql, args) => writes.push({ sql, args }) }) },
+    './profile': { updateProfile },
+    './transactions': {},
   });
   await updateMemberDailySaldo(1, 7, 82.125);
   assert.deepEqual(writes[0].args, [82.13, 7, 1]);
