@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { finalizeShopping, type ShoppingCheckoutItem } from "../db/shopping";
 import { NewReceipt, NewTransaction, Receipt, Transaction } from "../db/interfaces";
 import {
   insertReceipt,
@@ -30,6 +31,7 @@ type FinanceContextValue = {
   confirmPayment: (id: number, month: Date, payerMemberId?: number | null) => Promise<void>;
   createLoan: (loan: Loan) => Promise<void>;
   changeLoan: (id: string, action: LoanAction) => Promise<void>;
+  recordShopping: (items: ShoppingCheckoutItem[]) => Promise<Transaction[]>;
   addEntry: (input: NewTransaction, options?: { receiptUris?: string[] }) => Promise<void>;
   updateEntry: (id: number, input: NewTransaction) => Promise<void>;
   removeEntry: (id: number) => Promise<void>;
@@ -130,6 +132,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     },
     [attachReceipts, profile, pushBudget]
   );
+
+  const recordShopping = useCallback(async (items: ShoppingCheckoutItem[]) => {
+    if (!profile) throw new Error("Brak aktywnego profilu.");
+    const saved = await finalizeShopping(profile.id, items);
+    const ids = new Set(saved.map(entry => entry.id));
+    setEntries(current => [...saved, ...current.filter(entry => !ids.has(entry.id))].sort((a, b) => b.id - a.id));
+    void pushBudget().catch(() => undefined);
+    return saved;
+  }, [profile, pushBudget]);
 
   const updateEntry = useCallback(
     async (id: number, input: NewTransaction) => {
@@ -263,8 +274,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const ledgerVisible = profile?.id === loadedLedgerProfile;
   const value = useMemo(
-    () => ({ entries: ledgerVisible ? entries : [], receipts: receipts.filter(item => item.userId === profile?.id), loans: ledgerVisible ? loans : [], confirmPayment, createLoan, changeLoan, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt }),
-    [ledgerVisible, profile?.id, entries, receipts, loans, confirmPayment, createLoan, changeLoan, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt]
+    () => ({ entries: ledgerVisible ? entries : [], receipts: receipts.filter(item => item.userId === profile?.id), loans: ledgerVisible ? loans : [], confirmPayment, createLoan, changeLoan, recordShopping, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt }),
+    [ledgerVisible, profile?.id, entries, receipts, loans, confirmPayment, createLoan, changeLoan, recordShopping, addEntry, updateEntry, removeEntry, addReceiptsToEntry, addStandaloneReceipts, removeReceipt, updateReceipt]
   );
 
   return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;

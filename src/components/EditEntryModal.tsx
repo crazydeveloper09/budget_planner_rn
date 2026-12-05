@@ -24,6 +24,7 @@ import { NewTransaction, Transaction } from "../db/interfaces";
 import { parsePickedDate, toIsoDate } from "../helpers/dates";
 import { parseAmount } from "../helpers/money";
 import { remainingAfterDay } from "../helpers/wallet";
+import ExpenseNameInput from "./ExpenseNameInput";
 import CategoryPicker from "./CategoryPicker";
 import OwnerPicker from "./OwnerPicker";
 
@@ -176,16 +177,13 @@ const EditEntryModal: React.FC<EditEntryModalProps> = ({
               outlineColor={colors.outline}
               activeOutlineColor={accent}
             />
-            <TextInput
-              mode="outlined"
-              label={t("Nazwa (opcjonalnie)")}
-              placeholder={type === "expense" ? "np. Lidl" : "np. Pensja"}
-              value={name}
-              onChangeText={setName}
-              style={styles.input}
-              outlineColor={colors.outline}
-              activeOutlineColor={accent}
-            />
+            {type === "expense" ? (
+              <ExpenseNameInput key={entry?.id} profileId={profile?.id} value={name} category={category} disabled={saving}
+                onChange={setName} onSuggest={shop => { setName(shop.name); setCategory(shop.category); }} />
+            ) : (
+              <TextInput mode="outlined" label={t("Nazwa (opcjonalnie)")} placeholder="np. Pensja" value={name}
+                onChangeText={setName} style={styles.input} outlineColor={colors.outline} activeOutlineColor={accent} />
+            )}
             {entry?.regular ? <TextInput mode="outlined" label={type === "income" ? t("Dzień wpływu w miesiącu (1–31)") : t("Termin płatności (dzień miesiąca, 1–31)")} value={day} onChangeText={setDay} keyboardType="number-pad" maxLength={2} style={styles.input} /> : null}
             <CategoryPicker recurring={entry?.regular} type={type} value={category} onChange={setCategory} />
             <Button

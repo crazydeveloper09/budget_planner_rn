@@ -36,6 +36,11 @@ export function shopGroups(custom: Shop[], query = "") {
   })).filter(group => group.names.length > 0);
 }
 
+export function hasShop(custom: Shop[], name: string) {
+  const key = searchKey(name.trim());
+  return shopGroups(custom).some(group => group.names.some(shopName => searchKey(shopName) === key));
+}
+
 export function suggestShops(custom: Shop[], query: string): Shop[] {
   const search = searchKey(query.trim());
   if (!search) return [];

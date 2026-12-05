@@ -28,7 +28,10 @@ function load(file, mocks) {
  return mod.exports;
 }
 (async () => {
- const init = load('src/db/init.ts', { 'expo-sqlite': { openDatabaseAsync: async () => db } });
+ const init = load('src/db/init.ts', {
+  'expo-sqlite': { openDatabaseAsync: async () => db },
+  './shoppingSchema': load('src/db/shoppingSchema.ts', {})
+ });
  await init.initDb();
  const wallet = load('src/helpers/wallet.ts', {});
  const dates = load('src/helpers/dates.ts', {});
@@ -36,7 +39,8 @@ function load(file, mocks) {
   './init': init, '../helpers/owners': { SHARED_OWNER_ID: 0 },
   'expo-crypto': { getRandomBytes: size => randomBytes(size) },
   '../crypto/bytes': { bytesToHex: bytes => Buffer.from(bytes).toString('hex') },
-  '../helpers/dates': dates, '../helpers/wallet': wallet
+  '../helpers/dates': dates, '../helpers/wallet': wallet,
+  '../helpers/shoppingMoney': load('src/helpers/shoppingMoney.ts', {})
  });
  const store = new Map();
  const profileDb = load('src/db/profile.ts', {

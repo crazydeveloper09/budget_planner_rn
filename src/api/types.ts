@@ -76,6 +76,7 @@ export type CloudEntry = CloudRecurring & {
   regular: boolean;
   loanPaymentKey?: string;
   recurringKey?: string;
+  shoppingSessionId?: string;
   ownerIndex?: number;
   payerIndex?: number;
 };

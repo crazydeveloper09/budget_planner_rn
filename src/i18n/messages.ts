@@ -11,6 +11,7 @@ import { loansTranslations } from "../screens/Loans/translations";
 import { onboardingTranslations } from "../screens/Onboarding/translations";
 import { receiptsTranslations } from "../screens/Receipts/translations";
 import { settingsTranslations } from "../screens/Settings/translations";
+import { shoppingTranslations } from "../screens/Shopping/translations";
 import { userTranslations } from "../screens/User/translations";
 
 const catalogs = [
@@ -25,6 +26,7 @@ const catalogs = [
   onboardingTranslations,
   receiptsTranslations,
   settingsTranslations,
+  shoppingTranslations,
   userTranslations,
 ];
 

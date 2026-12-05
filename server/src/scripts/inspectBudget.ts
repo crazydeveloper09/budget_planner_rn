@@ -3,14 +3,15 @@ import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 import mongoose from "mongoose";
 import { Household } from "../models/Household.js";
+import { Receipt } from "../models/Receipt.js";
 import { User } from "../models/User.js";
 
 dotenv.config({ path: fileURLToPath(new URL("../../.env", import.meta.url)) });
 
 async function main() {
-  const [id, login, ...extra] = process.argv.slice(2);
-  if (!mongoose.isObjectIdOrHexString(id) || extra.length) {
-    throw new Error("Użycie: npm run budgets:inspect -- <id-budżetu> [login]");
+  const [id, login, option, ...extra] = process.argv.slice(2);
+  if (!mongoose.isObjectIdOrHexString(id) || extra.length || (option !== undefined && option !== "--receipts")) {
+    throw new Error("Użycie: npm run budgets:inspect -- <id-budżetu> [login] [--receipts]");
   }
   const uri = process.env.MONGODB_URI || process.env.MONGO_URL;
   if (!uri) throw new Error("Ustaw MONGODB_URI albo MONGO_URL.");
@@ -45,6 +46,25 @@ async function main() {
     dek = unwrapBudgetKey(password, wrap);
   } catch {
     throw new Error("Nie udało się otworzyć klucza budżetu. Sprawdź hasło dla tego loginu i tej kopii bazy.");
+  }
+
+  if (option === "--receipts") {
+    const stored = Receipt.find({ householdId: household._id, deleted: { $ne: true } })
+      .select("receiptId nonce ciphertext").lean().cursor();
+    const receipts = [];
+    for await (const receipt of stored) {
+      let status = "nie można odszyfrować";
+      try {
+        const bytes = decrypt(dek, Buffer.from(receipt.nonce, "hex"), Buffer.from(receipt.ciphertext, "hex"));
+        const payload = JSON.parse(bytes.toString("utf8"));
+        status = typeof payload?.image === "string" && payload.image.length > 0 ? "zdjęcie dostępne" : "brak zdjęcia";
+      } catch {
+        // Keep inspecting the remaining receipts.
+      }
+      receipts.push({ id: receipt.receiptId, status });
+    }
+    console.log(JSON.stringify({ budget: metadata, receipts }, null, 2));
+    return;
   }
 
   const nonce = Buffer.from(envelope.nonce, "hex");

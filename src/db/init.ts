@@ -1,4 +1,5 @@
 import * as SQLite from "expo-sqlite";
+import { shoppingSchema } from "./shoppingSchema";
 
 const DB_NAME = "budget_planner.db";
 
@@ -40,6 +41,7 @@ export async function getDb(): Promise<Database> {
         await database.execAsync("PRAGMA busy_timeout = 5000;");
         await database.execAsync("PRAGMA journal_mode = WAL;");
         await migrate(database);
+        await database.execAsync("PRAGMA foreign_keys = ON;");
         db = database;
         return database;
       } catch (error) {
@@ -144,6 +146,19 @@ async function migrate(database: Database) {
   if (!entryColumns.some(column => column.name === "payer_member_id")) {
     await database.execAsync("ALTER TABLE entries ADD COLUMN payer_member_id INTEGER");
   }
+  if (!entryColumns.some(column => column.name === "shopping_session_id")) {
+    await database.execAsync("ALTER TABLE entries ADD COLUMN shopping_session_id TEXT");
+  }
+  await database.execAsync(shoppingSchema);
+  const shoppingSessionColumns = await database.getAllAsync<{ name: string }>("PRAGMA table_info(shopping_sessions)");
+  if (!shoppingSessionColumns.some(column => column.name === "store_group")) {
+    await database.execAsync("ALTER TABLE shopping_sessions ADD COLUMN store_group TEXT");
+  }
+  await database.execAsync(`
+    DROP INDEX IF EXISTS ux_shopping_open_list;
+    CREATE UNIQUE INDEX IF NOT EXISTS ux_shopping_open_store
+      ON shopping_sessions(user_id, list_id, store_group) WHERE status = 'in_progress';
+  `);
   const memberColumns = await database.getAllAsync<{ name: string }>("PRAGMA table_info(members)");
   if (!memberColumns.some(column => column.name === "wallet_balance")) {
     await database.execAsync("ALTER TABLE members ADD COLUMN wallet_balance REAL");

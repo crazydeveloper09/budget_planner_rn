@@ -13,6 +13,7 @@ import { attachRealtime } from "./lib/realtime.js";
 import { Household } from "./models/Household.js";
 import authRoutes from "./routes/auth.js";
 import householdRoutes from "./routes/household.js";
+import feedbackRoutes from "./routes/feedback.js";
 import legalRoutes from "./routes/legal.js";
 
 async function connectMongo() {
@@ -69,6 +70,7 @@ async function main() {
     res.json({ ok: true });
   });
   app.use(legalRoutes);
+  app.use(feedbackRoutes);
   app.use("/auth", authRoutes);
   app.use("/", householdRoutes);
 

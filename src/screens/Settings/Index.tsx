@@ -5,6 +5,7 @@ import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from "react-n
 import { Button, Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Constants from "expo-constants";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 import { apiErrorMessage, useAuth } from "../../contexts/AuthContext";
 import { useProfile } from "../../contexts/ProfileContext";
@@ -12,19 +13,19 @@ import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import { AccountType } from "../../db/interfaces";
 import { ACCOUNT_TYPES, getAccountTypeConfig } from "../../helpers/accountTypes";
 import { ACCENT_PALETTE } from "../../helpers/colors";
+import type { SettingsStackParams } from "../../navigators/Settings";
 import AddAccountModal from "./AddAccountModal";
 import LanguagePicker from "../../components/LanguagePicker";
 import {
   BUY_ME_A_COFFEE_URL,
   CREATOR_NAME,
-  supportMailto,
 } from "../../helpers/support";
 
 const SettingsIndexScreen: React.FC = () => {
   const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { accent, accentFill, brand, surfaces, appearancePreference, setAppearancePreference, setAccent } = useAccent();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<SettingsStackParams>>();
   const { user, household, cloudMembers, logout, createHousehold, profileHasCloud } = useAuth();
   const { profile, profiles, switchAccount, addAccount } = useProfile();
   const [cloudFlags, setCloudFlags] = useState<Record<number, boolean>>({});
@@ -241,14 +242,7 @@ const SettingsIndexScreen: React.FC = () => {
       <Text style={[styles.title, styles.helpTitle]}>{t("Pomoc i informacje")}</Text>
       <View style={styles.accountCards}>
         <Pressable
-          onPress={() =>
-            openUrl(
-              supportMailto(
-                t("Zgłoszenie uwagi — Budget Planner"),
-                `${t("Cześć,")}\n\n${t("Chcę zgłosić uwagę do Budget Planner (wersja {version}):", { version })}\n\n`
-              )
-            )
-          }
+          onPress={() => navigation.navigate("Report Issue")}
           style={[styles.accountCard, { backgroundColor: surfaces.surface, borderColor: surfaces.border }]}
         >
           <View style={[styles.accountIcon, { backgroundColor: surfaces.surfaceStrong }]}>
@@ -258,17 +252,10 @@ const SettingsIndexScreen: React.FC = () => {
             <Text style={styles.accountTitle}>{t("Zgłoś uwagę")}</Text>
             <Text style={styles.accountMeta}>{t("Napisz, jeśli coś nie działa")}</Text>
           </View>
-          <MaterialCommunityIcons name="open-in-new" size={20} color={accent} />
+          <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
         </Pressable>
         <Pressable
-          onPress={() =>
-            openUrl(
-              supportMailto(
-                t("Pomysł na ulepszenie — Budget Planner"),
-                `${t("Cześć,")}\n\n${t("Mam pomysł na ulepszenie Budget Planner (wersja {version}):", { version })}\n\n`
-              )
-            )
-          }
+          onPress={() => navigation.navigate("Suggest Improvement")}
           style={[styles.accountCard, { backgroundColor: surfaces.surface, borderColor: surfaces.border }]}
         >
           <View style={[styles.accountIcon, { backgroundColor: surfaces.surfaceStrong }]}>
@@ -278,10 +265,10 @@ const SettingsIndexScreen: React.FC = () => {
             <Text style={styles.accountTitle}>{t("Pomysł na ulepszenie")}</Text>
             <Text style={styles.accountMeta}>{t("Napisz, czego brakuje")}</Text>
           </View>
-          <MaterialCommunityIcons name="open-in-new" size={20} color={accent} />
+          <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
         </Pressable>
         <Pressable
-          onPress={() => navigation.navigate("Privacy" as never)}
+          onPress={() => navigation.navigate("Privacy")}
           style={[styles.accountCard, { backgroundColor: surfaces.surface, borderColor: surfaces.border }]}
         >
           <View style={[styles.accountIcon, { backgroundColor: surfaces.surfaceStrong }]}>

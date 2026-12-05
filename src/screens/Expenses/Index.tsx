@@ -32,6 +32,7 @@ import { pickReceiptImage } from "../../helpers/receiptFiles";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
 import { parseAmount } from "../../helpers/money";
 import { useMoney } from "../../helpers/useMoney";
+import ViewTabs from "../../components/ViewTabs";
 import ExpenseNameInput from "../../components/ExpenseNameInput";
 import CategoryPicker from "../../components/CategoryPicker";
 import OwnerPicker from "../../components/OwnerPicker";
@@ -59,6 +60,7 @@ type DayEntryRowProps = {
   members: ReturnType<typeof useProfile>["members"];
   onOpenReceipt: (receipt: Receipt) => void;
   onAddReceipt: (item: Transaction) => void;
+  onOpenShopping: (sessionId: string) => void;
   onEdit: (item: Transaction) => void;
   onRemove: (id: number) => void;
 };
@@ -73,6 +75,7 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
   members,
   onOpenReceipt,
   onAddReceipt,
+  onOpenShopping,
   onEdit,
   onRemove,
 }) => {
@@ -121,6 +124,11 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
         {isExpense ? "−" : "+"}
         {formatMoney(item.amount)}
       </Text>
+      {item.shoppingSessionId ? <Pressable
+        accessibilityRole="button" accessibilityLabel={t("Szczegóły zakupów")}
+        onPress={() => onOpenShopping(item.shoppingSessionId!)} hitSlop={8}>
+        <MaterialCommunityIcons name="cart-outline" size={22} color={accent} />
+      </Pressable> : null}
       {!item.loanPaymentKey ? <Pressable onPress={() => onEdit(item)} hitSlop={8}>
         <MaterialCommunityIcons name="pencil-outline" size={22} color={accent} />
       </Pressable> : null}
@@ -172,6 +180,9 @@ const ExpensesIndexScreen: React.FC = () => {
   const [pendingReceipts, setPendingReceipts] = useState<string[]>([]);
   const [openReceipt, setOpenReceipt] = useState<Receipt | null>(null);
   const isFamily = profile?.accountType === "family";
+
+  const openShopping = (sessionId: string) =>
+    navigation.dispatch(CommonActions.navigate({ name: "Shopping Lists", params: { sessionId } }));
 
   const today = toIsoDate(new Date());
   const calendarDate = toIsoDate(selectedStartDate);
@@ -290,6 +301,7 @@ const ExpensesIndexScreen: React.FC = () => {
           {!showHeading ? dailyBudgetLink : null}
         </View>
 
+
         <View style={[styles.summaryContainer, !showHeading && styles.accordionSummary]}>
           {showHeading ? (
             <View style={styles.dayHeadingRow}>
@@ -346,8 +358,20 @@ const ExpensesIndexScreen: React.FC = () => {
                         const uri = await pickReceiptImage();
                         if (uri) await addReceiptsToEntry(entry, [uri]);
                       }}
+                      onOpenShopping={openShopping}
                       onEdit={setEditing}
-                      onRemove={removeEntry}
+                      onRemove={id => {
+                        if (!item.shoppingSessionId) {
+                          void removeEntry(id);
+                          return;
+                        }
+                        Alert.alert(t("Anulować zaksięgowanie zakupów?"), undefined, [
+                          { text: t("Anuluj"), style: "cancel" },
+                          { text: t("Potwierdź"), style: "destructive", onPress: () => {
+                            void removeEntry(id).catch(() => Alert.alert(t("Nie udało się zapisać")));
+                          } },
+                        ]);
+                      }}
                     />
                   ))}
                 </View>
@@ -367,18 +391,11 @@ const ExpensesIndexScreen: React.FC = () => {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
     >
-      <View style={[styles.viewPicker, { backgroundColor: surfaces.surface }]} accessibilityRole="tablist">
-        {([["calendar", "calendar-month-outline", "Kalendarz"], ["list", "format-list-bulleted", "Lista"]] as const)
-          .map(([view, icon, label]) => {
-            const selected = historyView === view;
-            return (
-              <Pressable key={view} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => changeView(view)}
-                style={[styles.viewTab, selected && { backgroundColor: accentFill }]}>
-                <MaterialCommunityIcons name={icon} size={20} color={selected ? "#fff" : accent} />
-                <Text style={[styles.viewLabel, { color: selected ? "#fff" : accent }]}>{t(label)}</Text>
-              </Pressable>
-            );
-          })}
+      <View style={styles.viewPicker}>
+        <ViewTabs value={historyView} onChange={changeView} options={[
+          ["calendar", "calendar-month-outline", "Kalendarz"],
+          ["list", "format-list-bulleted", "Lista"],
+        ]} />
       </View>
       {historyView === "calendar" ? (
         <>
@@ -452,6 +469,8 @@ const ExpensesIndexScreen: React.FC = () => {
                   <ExpenseNameInput
                     key={profile?.id}
                     profileId={profile?.id}
+                    category={category}
+                    disabled={saving}
                     value={name}
                     onChange={setName}
                     onSuggest={shop => {
@@ -532,9 +551,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     padding: 15,
     paddingBottom: 120,
   },
-  viewPicker: { flexDirection: "row", gap: 6, borderRadius: 14, padding: 4, marginBottom: 12 },
-  viewTab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, minHeight: 40, borderRadius: 10 },
-  viewLabel: { fontFamily: "MontserratSemiBold", fontSize: 14 },
+  viewPicker: { marginBottom: 12 },
   accordionSummary: { paddingVertical: 0, paddingTop: 12 },
   formDate: { marginHorizontal: 18, marginBottom: 10, color: colors.muted, fontFamily: "PoppinsRegular" },
   actions: {

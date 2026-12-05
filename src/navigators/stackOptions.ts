@@ -7,6 +7,7 @@ export const getStackScreenOptions = (accent: string): NativeStackNavigationOpti
   headerStyle: {
     backgroundColor: accent,
   },
+  headerBackButtonDisplayMode: "minimal",
   headerTintColor: "white",
   headerTitleAlign: "center",
   headerShadowVisible: false,

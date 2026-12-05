@@ -1,6 +1,7 @@
 import { defineTranslations } from "../i18n/catalog";
 
 export const componentTranslations = defineTranslations(`
+Dodaj do Moich sklepów|Add to My stores|Zu „Meine Geschäfte“ hinzufügen|Ajouter à Mes magasins|Aggiungi a I miei negozi|Añadir a Mis tiendas|Shto te Dyqanet e mia
 Do czyjego portfela?|Whose wallet receives it?|In wessen Geldbeutel?|Dans quel portefeuille ?|In quale portafoglio?|¿A qué cartera va?|Në portofolin e kujt?
 Najpierw dodaj domownika w profilu.|Add a family member in Profile first.|Füge zuerst ein Familienmitglied im Profil hinzu.|Ajoutez d’abord un membre de la famille dans Profil.|Aggiungi prima un familiare nel Profilo.|Añade primero un familiar en Perfil.|Së pari shto një familjar te Profili.
 Saldo osobiste|Personal balance|Persönlicher Kontostand|Solde personnel|Saldo personale|Saldo personal|Gjendja personale

@@ -3,6 +3,7 @@ import { Database, getDb, withDatabaseTransaction } from "./init";
 import { SHARED_OWNER_ID } from "../helpers/owners";
 import { getRandomBytes } from "expo-crypto";
 import { bytesToHex } from "../crypto/bytes";
+import { shoppingMoneyDigits, toShoppingMinor } from "../helpers/shoppingMoney";
 import { toIsoDate } from "../helpers/dates";
 import { familyWalletTotal, transactionWalletMember, walletNet } from "../helpers/wallet";
 
@@ -17,6 +18,7 @@ type EntryRow = {
   is_regular: number;
   member_id: number;
   payer_member_id?: number | null;
+  shopping_session_id?: string | null;
   recurring_key?: string | null;
   loan_payment_key?: string | null;
 };
@@ -33,6 +35,7 @@ function mapEntry(row: EntryRow): Transaction {
     regular: Boolean(row.is_regular),
     memberId: row.member_id ? row.member_id : null,
     ...(row.payer_member_id ? { payerMemberId: row.payer_member_id } : {}),
+    ...(row.shopping_session_id ? { shoppingSessionId: row.shopping_session_id } : {}),
     ...(row.recurring_key ? { recurringKey: row.recurring_key } : {}),
     ...(row.loan_payment_key ? { loanPaymentKey: row.loan_payment_key } : {}),
   };
@@ -81,7 +84,13 @@ export async function addTransaction(userId: number, input: NewTransaction, conn
   };
 
   let result: { lastInsertRowId: number };
-  if (payerMemberId) {
+  if (input.shoppingSessionId) {
+    result = await database.runAsync(
+      `INSERT INTO entries (user_id, entry_date, entry_kind, title, category, amount, is_regular, member_id, payer_member_id, shopping_session_id)
+       VALUES (?, ?, 'expense', ?, ?, ?, 0, ?, ?, ?)`,
+      [userId, input.date, title, category, amount, memberId, payerMemberId, input.shoppingSessionId]
+    );
+  } else if (payerMemberId) {
     result = await database.runAsync(
       `INSERT INTO entries (user_id, entry_date, entry_kind, title, category, amount, is_regular, member_id, recurring_key, payer_member_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -121,6 +130,7 @@ export async function addTransaction(userId: number, input: NewTransaction, conn
     amount,
     regular: Boolean(isRegular),
     memberId: memberId || null,
+    ...(input.shoppingSessionId ? { shoppingSessionId: input.shoppingSessionId } : {}),
     ...(payerMemberId ? { payerMemberId } : {}),
     ...(recurringKey ? { recurringKey } : {}),
   };
@@ -204,6 +214,28 @@ export async function updateTransaction(id: number, input: NewTransaction, userI
       memberId: Number(input.memberId ?? SHARED_OWNER_ID) || null,
       payerMemberId: await expensePayer(database, userId, input, original.payerMemberId),
     };
+    if (original.shoppingSessionId) {
+      if (updated.type !== "expense" || updated.regular || !Number.isFinite(updated.amount) || updated.amount < 0) {
+        throw new Error("Zakupy muszą pozostać wydatkiem jednorazowym.");
+      }
+      const shopping = await database.getFirstAsync<{ currency: string; final_minor: number }>(
+        `SELECT l.currency, s.final_minor FROM shopping_sessions s
+         JOIN shopping_lists l ON l.user_id = s.user_id AND l.id = s.list_id
+         WHERE s.user_id = ? AND s.id = ? AND s.status = 'recorded'`, [userId, original.shoppingSessionId]
+      );
+      if (shopping) {
+        const finalMinor = toShoppingMinor(updated.amount, shopping.currency);
+        const scale = 10 ** shoppingMoneyDigits(shopping.currency);
+        if (!Number.isSafeInteger(finalMinor) || finalMinor / scale !== updated.amount) {
+          throw new Error("Sprawdź datę i kwotę końcową.");
+        }
+        await database.runAsync(
+          `UPDATE shopping_sessions SET day = ?, category = ?, adjustment_minor = adjustment_minor + ?, final_minor = ?
+           WHERE user_id = ? AND id = ?`,
+          [updated.date, updated.category, finalMinor - shopping.final_minor, finalMinor, userId, original.shoppingSessionId]
+        );
+      }
+    }
     await recordLedgerChange(database, userId, entries, original, updated);
     await database.runAsync(
       "UPDATE entries SET entry_date = ?, entry_kind = ?, title = ?, category = ?, amount = ?, is_regular = ?, member_id = ? WHERE id = ? AND user_id = ?",
@@ -227,6 +259,21 @@ export async function removeTransactionRow(database: Database, id: number, userI
     const entry = entries.find(item => item.id === id);
     if (!entry) return; // Repeated deletion must never refund twice.
     if (entry.loanPaymentKey && !fromLoan) throw new Error("Cofnij spłatę w harmonogramie zobowiązania.");
+    if (entry.shoppingSessionId) {
+      await database.runAsync(
+        "INSERT INTO shopping_voids (user_id, session_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+        [userId, entry.shoppingSessionId]
+      );
+      await database.runAsync(
+        "UPDATE shopping_sessions SET status = 'voided' WHERE user_id = ? AND id = ? AND status = 'recorded'",
+        [userId, entry.shoppingSessionId]
+      );
+      await database.runAsync(
+        `UPDATE shopping_lists SET status = 'active' WHERE user_id = ? AND status = 'completed'
+         AND id = (SELECT list_id FROM shopping_sessions WHERE user_id = ? AND id = ?)`,
+        [userId, userId, entry.shoppingSessionId]
+      );
+    }
     await recordLedgerChange(database, userId, entries, entry);
     await adjustMemberWallets(database, userId, entry);
     await database.runAsync("DELETE FROM entries WHERE id = ? AND user_id = ?", [Number(id), Number(userId)]);
@@ -245,6 +292,17 @@ export async function replaceRegularTransactions(
 
 export async function replaceAllTransactions(userId: number, items: NewTransaction[], onReplace?: (database: Database) => Promise<void>, connection?: Database): Promise<void> {
   const replace = async (database: Database) => {
+    if (items.some(item => item.shoppingSessionId)) {
+      const voids = await database.getAllAsync<{ session_id: string }>(
+        "SELECT session_id FROM shopping_voids WHERE user_id = ?", [userId]
+      );
+      const voidedIds = new Set(voids.map(row => row.session_id));
+      if (items.some(item => item.shoppingSessionId && voidedIds.has(item.shoppingSessionId))) {
+        // A stale snapshot includes this expense in its wallet baseline. Reject the
+        // snapshot as a whole so omitting the row cannot leave the wallet out of balance.
+        throw new Error("Migawka budżetu zawiera anulowane zakupy.");
+      }
+    }
     await database.runAsync("DELETE FROM entries WHERE user_id = ?", [Number(userId)]);
     for (const item of items) {
       if (item.loanPaymentKey) {

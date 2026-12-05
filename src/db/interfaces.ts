@@ -59,6 +59,7 @@ export interface Transaction {
   payerMemberId?: number | null;
   loanPaymentKey?: string;
   recurringKey?: string;
+  shoppingSessionId?: string;
 }
 
 export type NewTransaction = Omit<Transaction, "id" | "userId">;

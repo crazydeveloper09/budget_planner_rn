@@ -110,13 +110,14 @@ const deps = {
   { id: 32, name: 'Alex', role: 'family', dailySaldo: 20, walletBalance: 50, walletAfterId: 0 },
  ];
  entries = [
-  { ...entries[0], id: nextId++, amount: 20, memberId: 32, payerMemberId: 31 },
+  { ...entries[0], id: nextId++, amount: 20, memberId: 32, payerMemberId: 31, shoppingSessionId: "shopping-session" },
   { ...entries[0], id: nextId++, amount: 10, memberId: 32 },
  ];
  await sync.pushSqliteBudget(scope());
  assert.deepEqual(remote.e2e.plain.people.map(person => person.walletBalance), [110, 40]);
  await sync.pullCloudBudgetIntoSqlite(scope());
  assert.deepEqual(members.map(person => currentMemberWallet(person, entries)), [110, 40]);
+ assert.equal(entries[0].shoppingSessionId, 'shopping-session', 'The encrypted budget preserves the shopping source');
  assert.equal(entries[0].payerMemberId, members[0].id, 'Payer survives new SQLite IDs and duplicate names');
  assert.equal(entries[1].memberId, members[1].id, 'Owner survives new SQLite IDs and duplicate names');
  assert.equal(currentWallet({ ...profile, walletMembers: members }, entries), 150);

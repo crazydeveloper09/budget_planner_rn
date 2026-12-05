@@ -55,6 +55,7 @@ function toCloudEntries(entries: Transaction[], people: Member[]): CloudEntry[] 
       regular: entry.regular,
       loanPaymentKey: entry.loanPaymentKey,
       recurringKey: entry.recurringKey,
+      shoppingSessionId: entry.shoppingSessionId,
       ownerName: label === "Wspólny" ? null : label,
       ownerIndex: indexes.get(entry.memberId ?? 0),
       payerIndex: indexes.get(entry.payerMemberId ?? 0),
@@ -230,7 +231,7 @@ export async function pullCloudBudgetIntoSqlite({ profileId, householdId, accoun
   if (profile && snapshot.household.walletBaselineCount == null) {
     const localEntries = await listTransactions(profile.id);
     const localPeople = await listMembers(profile.id);
-    const canonical = (items: CloudEntry[]) => JSON.stringify(items.map(item => JSON.stringify([item.date, item.type, item.name, item.category, item.amount, Boolean(item.regular), item.ownerName ?? null])).sort());
+    const canonical = (items: CloudEntry[]) => JSON.stringify(items.map(item => JSON.stringify([item.date, item.type, item.name, item.category, item.amount, Boolean(item.regular), item.ownerName ?? null, item.shoppingSessionId ?? null])).sort());
     if (localEntries.length && canonical(toCloudEntries(localEntries, localPeople)) === canonical(snapshot.entries)
       && profile.walletBalance === snapshot.household.walletBalance
       && profile.walletAfterId === snapshot.household.walletAfterId) {
@@ -279,6 +280,7 @@ export async function pullCloudBudgetIntoSqlite({ profileId, householdId, accoun
       regular: item.regular,
       loanPaymentKey: item.loanPaymentKey,
       recurringKey: item.recurringKey,
+      shoppingSessionId: item.shoppingSessionId,
       memberId: resolveOwner(item.ownerIndex, item.ownerName),
       payerMemberId: resolvePayer(item.payerIndex),
     }));
@@ -296,7 +298,8 @@ export async function pullCloudBudgetIntoSqlite({ profileId, householdId, accoun
     }
     return { storedEntries, resolveOwner, resolvePayer };
   };
-  const atomicLedger = hasMemberWallets || household.accountType === "family" && snapshot.entries.some(entry => entry.payerIndex !== undefined);
+  const atomicLedger = hasMemberWallets || snapshot.entries.some(entry => entry.shoppingSessionId) ||
+    household.accountType === "family" && snapshot.entries.some(entry => entry.payerIndex !== undefined);
   const { storedEntries, resolveOwner, resolvePayer } = atomicLedger
     ? await withDatabaseTransaction(replaceLedger)
     : await replaceLedger();

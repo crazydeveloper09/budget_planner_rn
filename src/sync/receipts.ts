@@ -14,7 +14,7 @@ import {
   rematchReceipts,
   removeReceipt,
 } from "../db/receipts";
-import { readReceiptBase64, writeReceiptBase64 } from "../helpers/receiptFiles";
+import { readReceiptBase64, receiptFileExists, writeReceiptBase64 } from "../helpers/receiptFiles";
 
 type RemoteReceiptIndex = {
   id: string;
@@ -115,12 +115,16 @@ export async function downloadRemoteReceipts(userId: number, entries: Transactio
     }
     if (tombstones.has(item.id)) continue;
     const version = versions.get(item.id) ?? null;
-    if (local && version && (version.startsWith("pending:") || version >= item.updatedAt)) continue;
     try {
+      const missingImage = local && !(await receiptFileExists(local.uri));
+      const keepLocalDetails = version?.startsWith("pending:") || (version != null && version >= item.updatedAt);
+      if (local && keepLocalDetails && !missingImage) continue;
       const payload = await downloadReceipt(item.id, signal);
       if (!payload?.image || signal.aborted) continue;
+      if (payload.id !== item.id) continue;
       if (local) {
-        await applyReceiptDetails(item.id, version, item.updatedAt, payload);
+        if (missingImage) await writeReceiptBase64(item.id, payload.image);
+        if (!keepLocalDetails && !signal.aborted) await applyReceiptDetails(item.id, version, item.updatedAt, payload);
         continue;
       }
       const stored = await writeReceiptBase64(payload.id, payload.image);

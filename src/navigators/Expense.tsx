@@ -2,11 +2,13 @@ import { useTranslation } from "../i18n/messages";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { View, StyleSheet } from "react-native";
 import { useAccent } from "../contexts/ThemeContext";
+import HeaderAction from "./HeaderAction";
+import ShoppingScreen, { ShoppingRoute } from "../screens/Shopping/Index";
 import ExpensesIndexScreen from "../screens/Expenses/Index";
 import { roundedScreenLayout } from "./RoundedScreen";
 import { getStackScreenOptions } from "./stackOptions";
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<{ "Expenses Index": undefined; "Shopping Lists": ShoppingRoute }>();
 
 const ExpensesNavigator = () => {
   const t = useTranslation();
@@ -17,8 +19,14 @@ const ExpensesNavigator = () => {
         <Stack.Screen
           name="Expenses Index"
           component={ExpensesIndexScreen}
-          options={{ headerTitle: t("Historia wydatków") }}
+          options={({ navigation }) => ({
+            headerTitle: t("Historia wydatków"),
+            headerRight: () => <HeaderAction icon="cart-outline"
+              label={t("Listy zakupów")} onPress={() => navigation.navigate("Shopping Lists")} />,
+          })}
         />
+        <Stack.Screen name="Shopping Lists" component={ShoppingScreen}
+          options={{ headerTitle: t("Listy zakupów") }} />
       </Stack.Navigator>
     </View>
   );

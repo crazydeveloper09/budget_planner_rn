@@ -64,6 +64,11 @@ export async function writeReceiptBase64(id: string, image: string) {
   return { id, uri: dest, fileName };
 }
 
+export async function receiptFileExists(uri: string) {
+  const file = await FileSystem.getInfoAsync(uri);
+  return file.exists && !file.isDirectory && file.size > 0;
+}
+
 export async function readReceiptBase64(uri: string) {
   const info = await FileSystem.getInfoAsync(uri);
   if (!info.exists) return null;
