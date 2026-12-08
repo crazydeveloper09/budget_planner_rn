@@ -37,3 +37,26 @@ test("Apple links validate amount and currency, and optional stable IDs survive 
   assert.equal(parseApplePayment(url, "budgetplanner-dev"), null);
   assert.equal(parseApplePayment("budgetplanner://payment?amount=1e2&currency=PLN", "budgetplanner"), null);
 });
+
+test("wallet notifications can show the merchant and amount without a purchase label", () => {
+  const draft = parseAndroidPayment({ ...sample, source: "google", title: "Lidl", body: "42,90 zł" });
+  assert.equal(draft.amount, 42.9);
+  assert.equal(draft.merchant, "Lidl");
+});
+
+test("refunds, failed payments and offers with an amount remain outside the inbox", () => {
+  for (const body of ["Refunded 12 zł", "Płatność odrzucona · 12 zł", "Get 10 PLN cashback"]) {
+    assert.equal(parseAndroidPayment({ ...sample, body }), null, body);
+  }
+});
+
+test("Curve receipts use a dash before the merchant and a separate card label", () => {
+  const draft = parseAndroidPayment({
+    ...sample, title: "Curve", body: "104.37 zł - Sklep 268 Glogow\nPol\n💳 Karta domowa",
+  });
+  assert.equal(draft.amount, 104.37);
+  assert.equal(draft.currency, "PLN");
+  assert.equal(draft.merchant, "Sklep 268 Glogow Pol");
+  assert.equal(draft.card, "Karta domowa");
+  assert.equal(paymentRuleKey(draft), "curve:karta domowa:PLN");
+});

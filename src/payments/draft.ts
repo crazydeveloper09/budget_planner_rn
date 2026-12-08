@@ -26,16 +26,45 @@ export function paymentAmount(value: string) {
 }
 
 const amountPattern = String.raw`(?:\d{1,3}(?:[., \u00a0\u202f]\d{3})+|\d+)(?:[.,]\d{1,2})?`;
-const currencyPattern = "PLN|EUR|GBP|USD|CHF|CZK|€|£|zł";
+const currencyPattern = "PLN|EUR|GBP|USD|CHF|CZK|SEK|NOK|DKK|HUF|RON|CAD|AUD|JPY|INR|€|£|zł";
 const money = new RegExp(
   `(?:^|[^\\d.,−-])(?:(${currencyPattern})\\s*(${amountPattern})|(${amountPattern})\\s*(${currencyPattern}))(?![\\p{L}\\d]|[.,]\\d)`, "giu",
 );
 const symbols: Record<string, string> = { "ZŁ": "PLN", "€": "EUR", "£": "GBP" };
 
+const curveReceiptLine = new RegExp(
+  `^(?:${currencyPattern}\\s*${amountPattern}|${amountPattern}\\s*(?:${currencyPattern}))\\s*[-–—]\\s*(.+)$`, "iu",
+);
+const curveCardLine = /^💳\uFE0F?\s*(.+)$/u;
+
+function curveReceiptDetails(body: string) {
+  const lines = body.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  for (const [index, line] of lines.entries()) {
+    const receipt = line.match(curveReceiptLine);
+    if (!receipt) continue;
+    const merchant = [receipt[1]];
+    let card: string | undefined;
+    for (const detail of lines.slice(index + 1)) {
+      if (curveReceiptLine.test(detail)) break;
+      const cardLine = detail.match(curveCardLine);
+      if (cardLine) {
+        card = cardLine[1].slice(0, 64);
+        break;
+      }
+      merchant.push(detail);
+    }
+    return { merchant: merchant.join(" "), card };
+  }
+  return undefined;
+}
+
 export function parseAndroidPayment(raw: {
   id: string; source: "curve" | "google"; time: number; title: string; body: string;
 }): PaymentDraft | null {
   const message = [raw.title, raw.body].filter(Boolean).join(" · ");
+  if (/\b(?:declined|failed|refund(?:ed)?|pending|odrzucon[aoe]|nieudana|zwrot|oczekuje)\b/iu.test(message)) return null;
+  const promotion = /^(?:(?:get|earn|odbierz|zyskaj)\b.*)?\b(?:cashback|rewards?|offers?|ofert[ay]|promocj[aei]|nagrod[ay])\b/iu;
+  if (promotion.test(raw.title.trim()) || promotion.test(raw.body.trim())) return null;
   const matches = [...message.matchAll(money)].filter(match => paymentAmount(match[2] ?? match[3]) !== null);
   const values = matches.map(match => {
     const unit = (match[1] ?? match[4]).toUpperCase();
@@ -48,8 +77,13 @@ export function parseAndroidPayment(raw: {
   const cardPattern = raw.source === "google"
     ? /(?:card|kart[ąay]|visa|mastercard)\s*(?:[:*•x…\s]|ending in|kończąca się na)*(\d{4})(?!\d)/iu
     : /(?:funding card|underlying card|karta źródłowa|karty źródłowej)\s*(?:[:*•x…\s]|ending in|kończąca się na)*(\d{4})(?!\d)/iu;
-  const card = message.match(cardPattern)?.[1];
-  return { id: raw.id, source: raw.source, time: raw.time, ...value, merchant: merchant?.slice(0, 120) ?? "", card };
+  const curveReceipt = raw.source === "curve" ? curveReceiptDetails(raw.body) : undefined;
+  const card = message.match(cardPattern)?.[1] ?? curveReceipt?.card;
+  const title = raw.title.trim();
+  const merchantTitle = title && !title.match(money) &&
+    !/\b(?:curve|wallet|google pay|zakup|płatność|transakcja|purchase|payment|transaction)\b/iu.test(title)
+    ? title : "";
+  return { id: raw.id, source: raw.source, time: raw.time, ...value, merchant: (curveReceipt?.merchant || merchant || merchantTitle).slice(0, 120), card };
 }
 
 export function parseApplePayment(url: string, scheme: string, time = Date.now()): PaymentDraft | null {
@@ -67,5 +101,5 @@ export function parseApplePayment(url: string, scheme: string, time = Date.now()
 }
 
 export function paymentRuleKey(draft: PaymentDraft) {
-  return `${draft.demo ? "demo" : draft.source}:${draft.card ?? "default"}:${draft.currency}`;
+  return `${draft.demo ? "demo" : draft.source}:${draft.card?.normalize("NFC").toLowerCase().replace(/\s+/g, " ") ?? "default"}:${draft.currency}`;
 }
