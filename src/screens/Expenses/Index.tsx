@@ -1,3 +1,7 @@
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import type { ExpensesStackParams } from "../../navigators/Expense";
+import type { PaymentDraft } from "../../payments/draft";
+import { dismissPayment } from "../../payments/inbox";
 import type { AppColors } from "../../helpers/colors";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { transactionLabel } from "../../helpers/transactionLabel";
@@ -144,7 +148,7 @@ const DayEntryRow: React.FC<DayEntryRowProps> = ({
   );
 };
 
-const ExpensesIndexScreen: React.FC = () => {
+const ExpensesIndexScreen = ({ route, navigation: stackNavigation }: NativeStackScreenProps<ExpensesStackParams, "Expenses Index">) => {
   const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { locale } = useLanguage();
@@ -168,7 +172,7 @@ const ExpensesIndexScreen: React.FC = () => {
   const [selectedStartDate, setSelectedStartDate] = useState<Date>(new Date());
   const [historyView, setHistoryView] = useState<HistoryView>("calendar");
   const viewChanged = useRef(false);
-  const [form, setForm] = useState<{ type: TransactionType; date: string } | null>(null);
+  const [form, setForm] = useState<{ type: TransactionType; date: string; payment?: PaymentDraft; profileId?: number } | null>(null);
   const formType = form?.type ?? null;
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
@@ -180,6 +184,22 @@ const ExpensesIndexScreen: React.FC = () => {
   const [pendingReceipts, setPendingReceipts] = useState<string[]>([]);
   const [openReceipt, setOpenReceipt] = useState<Receipt | null>(null);
   const isFamily = profile?.accountType === "family";
+
+  useEffect(() => {
+    const draft = route.params?.paymentDraft;
+    const target = route.params?.paymentProfileId;
+    if (!draft || target === undefined || profile?.id !== target) return;
+    stackNavigation.setParams({ paymentDraft: undefined, paymentProfileId: undefined });
+    setCategory("");
+    setMemberId(null);
+    setPayerMemberId(null);
+    setPendingReceipts([]);
+    setName(draft.merchant);
+    setAmount(String(draft.amount));
+    const date = new Date(draft.time);
+    setSelectedStartDate(date);
+    setForm({ type: "expense", date: toIsoDate(date), payment: draft, profileId: target });
+  }, [profile?.id, route.params?.paymentDraft, route.params?.paymentProfileId, stackNavigation]);
 
   const openShopping = (sessionId: string) =>
     navigation.dispatch(CommonActions.navigate({ name: "Shopping Lists", params: { sessionId } }));
@@ -210,7 +230,7 @@ const ExpensesIndexScreen: React.FC = () => {
   };
 
   const walletMemberId = formType === "expense" ? payerMemberId : memberId;
-  const canSave = Boolean(formType && category) && parseAmount(amount) !== null &&
+  const canSave = Boolean(formType && category) && (!form?.payment || (form.profileId === profile?.id && form.payment.currency === profile?.currency)) && parseAmount(amount) !== null &&
     (!isFamily || members.some(member => member.id === walletMemberId));
 
   const resetForm = () => {
@@ -229,6 +249,11 @@ const ExpensesIndexScreen: React.FC = () => {
     const entryName = name.trim();
     setSaving(true);
     try {
+      if (form.payment?.demo) {
+        await dismissPayment(form.payment);
+        resetForm();
+        return;
+      }
       const ok = await confirmIfOverBudget({
         title: entryName || category,
         category,
@@ -253,9 +278,12 @@ const ExpensesIndexScreen: React.FC = () => {
           memberId,
           payerMemberId: isFamily && form.type === "expense" ? payerMemberId : null,
         },
-        { receiptUris: formType === "expense" ? pendingReceipts : undefined }
+        { receiptUris: formType === "expense" ? pendingReceipts : undefined, paymentDraftId: form.payment?.id }
       );
       resetForm();
+      if (form.payment) {
+        await dismissPayment(form.payment).catch(() => Alert.alert(t("Wydatek zapisany. Odrzuć szkic w imporcie płatności.")));
+      }
     } catch (error) {
       console.error(error);
       Alert.alert(t("Nie udało się zapisać"), t("Spróbuj zapisać jeszcze raz."));
@@ -499,7 +527,7 @@ const ExpensesIndexScreen: React.FC = () => {
                   style={styles.formButton}
                   contentStyle={styles.formButtonContent}
                 >
-                  {t("Zapisz")}
+                  {t(form?.payment?.demo ? "Zakończ test" : "Zapisz")}
                 </Button>
               </View>
             </View>

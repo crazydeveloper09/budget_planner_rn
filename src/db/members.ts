@@ -80,8 +80,28 @@ export async function removeMember(id: number): Promise<void> {
 
 export async function replaceMembers(userId: number, people: NewMember[], connection?: Database): Promise<Member[]> {
   const database = connection ?? await getDb();
-  await database.runAsync("DELETE FROM members WHERE user_id = ?", [Number(userId)]);
-  return addMembers(userId, people, connection);
+  const available = await listMembers(userId, database);
+  const updated: Member[] = [];
+  for (const person of people) {
+    const name = person.name.trim();
+    const matchingIndex = available.findIndex(member => member.name === name && member.role === person.role);
+    if (matchingIndex < 0) {
+      updated.push(await addMember(userId, person, database));
+      continue;
+    }
+    const [member] = available.splice(matchingIndex, 1);
+    const walletBalance = person.role === "family" ? person.walletBalance ?? null : null;
+    const walletAfterId = walletBalance === null ? 0 : person.walletAfterId ?? 0;
+    await database.runAsync(
+      "UPDATE members SET daily_saldo = ?, salary = ?, wallet_balance = ?, wallet_after_id = ? WHERE user_id = ? AND id = ?",
+      [person.dailySaldo, person.salary, walletBalance, walletAfterId, userId, member.id]
+    );
+    updated.push({ ...member, ...person, name, walletBalance, walletAfterId });
+  }
+  for (const member of available) {
+    await database.runAsync("DELETE FROM members WHERE user_id = ? AND id = ?", [userId, member.id]);
+  }
+  return updated;
 }
 
 async function recordFamilyWalletBalance(database: Database, userId: number, memberId: number, amount: number) {

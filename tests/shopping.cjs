@@ -29,6 +29,7 @@ const nativeLoad = Module._load;
 Module._load = function (name, ...args) {
   if (name === "expo-sqlite") return { openDatabaseAsync: async () => connection };
   if (name === "expo-crypto") return { getRandomBytes: randomBytes, randomUUID };
+  if (name === "@react-native-async-storage/async-storage") return {};
   if (name === "react-native") return {};
   return nativeLoad.call(this, name, ...args);
 };
@@ -39,7 +40,7 @@ require.extensions[".ts"] = (module, file) => {
 
 const { initDb } = require("../src/db/init");
 const {
-  archiveShoppingList, cancelListShopping, cartTotal, changeShoppingItems, checkShoppingItem, finalizeShopping: finalizeShoppingBatch, parseScaled,
+  archiveShoppingList, cancelListShopping, deleteShoppingList, cartTotal, changeShoppingItems, checkShoppingItem, finalizeShopping: finalizeShoppingBatch, parseScaled,
   purchasedQuantity, readShopping, saveShoppingList, setShoppingCartItem,
 } = require("../src/db/shopping");
 const finalizeShopping = async (userId, sessionId, input) =>
@@ -47,6 +48,8 @@ const finalizeShopping = async (userId, sessionId, input) =>
 const { addTransaction, listTransactions, removeTransaction, replaceAllTransactions, updateTransaction } = require("../src/db/transactions");
 const { summarizeShoppingList } = require("../src/helpers/shoppingSummary");
 const { shoppingBreakdown } = require("../src/helpers/shoppingBreakdown");
+const { listShoppingCloud, importShoppingCloud } = require("../src/db/shoppingCloud");
+const { replaceMembers } = require("../src/db/members");
 const { leftoverOnDay } = require("../src/helpers/dailyLeftover");
 
 const day = "2026-12-01";
@@ -86,7 +89,7 @@ async function run() {
   await changeShoppingItems(1, listId, () => [
     { ...product("milk", 3000), shop: lidl },
     { ...product("bread", 1000), shop: lidl },
-    { ...product("eggs", 1000), shop: lidl },
+    { ...product("eggs", 1000), shop: lidl, productCategory: "Żywność" },
     { ...product("tea", 1000), shop: otherStore },
     product("unassigned", 1000),
   ]);
@@ -109,6 +112,13 @@ async function run() {
   const budgetBeforeCheckout = summarizeShoppingList(snapshot.lists[0], snapshot.sessions, new Map());
   assert.deepEqual(budgetBeforeCheckout, { total: 2450, hasPending: true, complete: 3, itemCount: 5 });
   assert.equal(snapshot.lists[0].budget_minor - budgetBeforeCheckout.total, -50, "Pending carts reduce the remaining list budget");
+  const [shared] = await listShoppingCloud(1);
+  await importShoppingCloud(3, [shared]);
+  const replicated = await readShopping(3, "PLN");
+  assert.equal(replicated.lists[0].name, "Weekend");
+  assert.equal(replicated.sessions.length, 2);
+  assert.equal(replicated.sessions.find(session => session.id === first).cart.find(item => item.id === "eggs").productCategory, "Żywność");
+  assert.equal((await listTransactions(3)).length, 0, "Shopping replication does not duplicate ledger entries");
   assert.equal((await listTransactions(1)).length, 1, "An open cart never creates a ledger entry");
   assert.equal(leftoverOnDay([], 100) - cartTotal(snapshot.sessions.find(session => session.id === first).cart) / 100, 75.5);
   await assert.rejects(finalizeShopping(1, first, { date: "2026-02-31", adjustment: 0 }), /datę/);
@@ -173,6 +183,9 @@ async function run() {
   ]);
 
 
+  assert.deepEqual(breakdown.productCategories, [
+    { name: "Inne", amount: 2250 }, { name: "Żywność", amount: 1200 },
+  ]);
   await updateTransaction(expense.id, { ...expense, amount: 23, date: later, category: "Jedzenie" }, 1);
   snapshot = await readShopping(1, "PLN");
   const corrected = snapshot.sessions.find(session => session.id === first);
@@ -200,6 +213,21 @@ async function run() {
   const yenSession = await checkShoppingItem(2, yenList, "tea", undefined, day, { quantity: 1500, total: 150 });
   assert.equal((await finalizeShopping(2, yenSession, { date: later, adjustment: -3 })).amount, 147);
 
+  const people = [{ name: "Jan", role: "family", dailySaldo: 0, salary: null }, { name: "Maria", role: "family", dailySaldo: 0, salary: null }];
+  const [payer] = await replaceMembers(3, people);
+  const importedMembers = await replaceMembers(3, [...people].reverse());
+  assert.equal(importedMembers[1].id, payer.id, "Cloud imports preserve a selected payer");
+  const paidList = await saveShoppingList(3, null, { name: "Paid", date: "", budget: null });
+  await changeShoppingItems(3, paidList, () => [product("paid", 1000)]);
+  const paidSession = await checkShoppingItem(3, paidList, "paid", lidl, day, { quantity: 1000, total: 250 });
+  assert.equal((await finalizeShopping(3, paidSession, { date: day, adjustment: 0, payerMemberId: payer.id })).payerMemberId, payer.id);
+
+  await deleteShoppingList(1, listId);
+  const tombstone = (await listShoppingCloud(1)).find(document => document.list.id === listId);
+  assert.equal(tombstone.list.deleted, 1);
+  await importShoppingCloud(3, [tombstone, shared]);
+  assert.ok(!(await readShopping(3, "PLN")).lists.some(list => list.id === listId), "An older replica cannot restore a deleted list");
+  assert.equal((await listTransactions(1)).length, afterVoid.length, "Deleting a list preserves existing expenses");
   const familyList = await saveShoppingList(3, null, { name: "Family", date: "", budget: null });
   await changeShoppingItems(3, familyList, () => [product("sample", 1000)]);
   const familySession = await checkShoppingItem(3, familyList, "sample", undefined, day, { quantity: 1000, total: 0 });
@@ -208,12 +236,13 @@ async function run() {
   await checkShoppingItem(3, familyList, "sample-two", lidl, day, { quantity: 1000, total: 0 });
   await cancelListShopping(3, familyList);
   const familyShopping = await readShopping(3, "PLN");
-  assert.equal(familyShopping.lists[0].status, "active");
-  assert.equal(familyShopping.sessions.length, 2);
-  assert.ok(familyShopping.sessions.every(session => session.status === "cancelled"));
+  assert.equal(familyShopping.lists.find(list => list.id === familyList).status, "active");
+  const familyCarts = familyShopping.sessions.filter(session => session.list_id === familyList);
+  assert.equal(familyCarts.length, 2);
+  assert.ok(familyCarts.every(session => session.status === "cancelled"));
   await archiveShoppingList(3, familyList);
-  assert.equal((await listTransactions(3)).length, 0);
-  assert.equal((await readShopping(3, "PLN")).sessions[0].status, "cancelled");
+  assert.equal((await listTransactions(3)).length, 1);
+  assert.equal((await readShopping(3, "PLN")).sessions.find(session => session.id === familySession).status, "cancelled");
   console.log("Shopping migration, cart, checkout, retry, corrections, currency and isolation checks passed");
 }
 

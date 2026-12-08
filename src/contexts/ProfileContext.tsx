@@ -25,6 +25,7 @@ import { applyMonthlyRecurringIfDue } from "../helpers/monthlyRecurring";
 import { withTimeout } from "../helpers/withTimeout";
 import { boundProfileId, migrateLegacySession, tokenKey } from "../auth/profileSession";
 import * as SecureStore from "expo-secure-store";
+import { syncShoppingLists } from "../sync/shopping";
 import { pullCloudBudgetIntoSqlite } from "../sync/budget";
 import { connectLiveSync, disconnectLiveSync } from "../sync/liveSocket";
 import { useAuth } from "./AuthContext";
@@ -150,8 +151,13 @@ export const ProfileProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       do {
         pullAgainRef.current = false;
-        if (await hasPendingBudget(profileId)) await pushBudget();
-        await pullCloudBudgetIntoSqlite({ profileId, householdId: household.id, accountType: household.accountType, signal }, applySqlite);
+        try {
+          if (await hasPendingBudget(profileId)) await pushBudget();
+          await pullCloudBudgetIntoSqlite({ profileId, householdId: household.id, accountType: household.accountType, signal }, applySqlite);
+        } catch {
+          // Shopping has its own replica, so a failed budget sync cannot block it.
+        }
+        await syncShoppingLists(profileId, household.id, signal).catch(() => undefined);
         if (!signal.aborted) await applySqlite();
       } while (pullAgainRef.current && !signal.aborted);
     } catch {

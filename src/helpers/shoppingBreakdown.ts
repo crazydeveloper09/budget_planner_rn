@@ -5,6 +5,7 @@ import { toShoppingMinor } from "./shoppingMoney";
 export function shoppingBreakdown(sessions: ShoppingSession[], ledger: ReadonlyMap<string, Transaction>, currency: string) {
   const stores = new Map<string, { name: string; amount: number }>();
   const categories = new Map<string, number>();
+  const productCategories = new Map<string, number>();
   let total = 0;
   let latestDate: string | undefined;
   for (const session of sessions) {
@@ -17,12 +18,17 @@ export function shoppingBreakdown(sessions: ShoppingSession[], ledger: ReadonlyM
     store.amount += amount;
     stores.set(key, store);
     categories.set(entry.category, (categories.get(entry.category) ?? 0) + amount);
+    for (const product of session.cart) {
+      const category = product.productCategory ?? "Inne";
+      productCategories.set(category, (productCategories.get(category) ?? 0) + product.total);
+    }
     if (!latestDate || entry.date > latestDate) latestDate = entry.date;
   }
   return {
     total,
     latestDate,
     stores: [...stores.values()].sort((a, b) => b.amount - a.amount),
+    productCategories: [...productCategories].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount),
     categories: [...categories].map(([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount),
   };
 }

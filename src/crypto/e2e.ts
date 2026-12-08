@@ -122,7 +122,7 @@ export function decryptBudget(dek: Uint8Array, envelope: Pick<E2eEnvelope, "nonc
   return JSON.parse(plain) as BudgetPlaintext;
 }
 
-export function encryptReceipt(dek: Uint8Array, payload: ReceiptPlaintext): Pick<E2eEnvelope, "nonce" | "ciphertext"> {
+export function encryptJson(dek: Uint8Array, payload: unknown): Pick<E2eEnvelope, "nonce" | "ciphertext"> {
   const nonce = getRandomBytes(12);
   const ciphertext = gcm(dek, nonce).encrypt(utf8Bytes(JSON.stringify(payload)));
   return {
@@ -131,9 +131,13 @@ export function encryptReceipt(dek: Uint8Array, payload: ReceiptPlaintext): Pick
   };
 }
 
-export function decryptReceipt(dek: Uint8Array, envelope: Pick<E2eEnvelope, "nonce" | "ciphertext">): ReceiptPlaintext {
+export function decryptJson<T>(dek: Uint8Array, envelope: Pick<E2eEnvelope, "nonce" | "ciphertext">): T {
   const nonce = hexToBytes(envelope.nonce);
   const ciphertext = hexToBytes(envelope.ciphertext);
   const plain = utf8String(gcm(dek, nonce).decrypt(ciphertext));
-  return JSON.parse(plain) as ReceiptPlaintext;
+  return JSON.parse(plain) as T;
 }
+
+export const encryptReceipt = (dek: Uint8Array, payload: ReceiptPlaintext) => encryptJson(dek, payload);
+export const decryptReceipt = (dek: Uint8Array, envelope: Pick<E2eEnvelope, "nonce" | "ciphertext">) =>
+  decryptJson<ReceiptPlaintext>(dek, envelope);

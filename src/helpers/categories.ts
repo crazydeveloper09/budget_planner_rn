@@ -20,6 +20,16 @@ export const EXPENSE_CATEGORIES: CategoryOption[] = [
   { label: "Inne", icon: "dots-horizontal-circle-outline", tint: "#8A7A88" },
 ];
 
+export const SHOPPING_PRODUCT_CATEGORIES: CategoryOption[] = [
+  { label: "Żywność", icon: "food-apple-outline", tint: "#9b507c" },
+  { label: "Napoje", icon: "bottle-soda-outline", tint: "#5b8da9" },
+  { label: "Chemia domowa", icon: "spray-bottle", tint: "#c89043" },
+  { label: "Higiena i kosmetyki", icon: "shower", tint: "#a486c8" },
+  { label: "Ubrania", icon: "tshirt-crew-outline", tint: "#bc799b" },
+  { label: "Dla zwierząt", icon: "paw-outline", tint: "#829c63" },
+  { label: "Inne", icon: "dots-horizontal-circle-outline", tint: "#8A7A88" },
+];
+
 export const INCOME_CATEGORIES: CategoryOption[] = [
   { label: "Wypłata", icon: "briefcase-outline", tint: "#5B8A72" },
   { label: "Premia", icon: "star-outline", tint: "#D4A017" },

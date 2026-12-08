@@ -1,5 +1,5 @@
 import * as SQLite from "expo-sqlite";
-import { shoppingSchema } from "./shoppingSchema";
+import { shoppingRevisionTriggers, shoppingSchema } from "./shoppingSchema";
 
 const DB_NAME = "budget_planner.db";
 
@@ -150,6 +150,14 @@ async function migrate(database: Database) {
     await database.execAsync("ALTER TABLE entries ADD COLUMN shopping_session_id TEXT");
   }
   await database.execAsync(shoppingSchema);
+  const shoppingListColumns = await database.getAllAsync<{ name: string }>("PRAGMA table_info(shopping_lists)");
+  if (!shoppingListColumns.some(column => column.name === "deleted")) {
+    await database.execAsync("ALTER TABLE shopping_lists ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!shoppingListColumns.some(column => column.name === "revision")) {
+    await database.execAsync("ALTER TABLE shopping_lists ADD COLUMN revision TEXT NOT NULL DEFAULT ''");
+  }
+  await database.execAsync(shoppingRevisionTriggers);
   const shoppingSessionColumns = await database.getAllAsync<{ name: string }>("PRAGMA table_info(shopping_sessions)");
   if (!shoppingSessionColumns.some(column => column.name === "store_group")) {
     await database.execAsync("ALTER TABLE shopping_sessions ADD COLUMN store_group TEXT");

@@ -5,7 +5,7 @@ import Svg, { Circle } from "react-native-svg";
 import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import type { Transaction } from "../../db/interfaces";
 import type { ShoppingList, ShoppingSession } from "../../db/shopping";
-import { getCategoryOption } from "../../helpers/categories";
+import { getCategoryOption, SHOPPING_PRODUCT_CATEGORIES } from "../../helpers/categories";
 import type { AppColors } from "../../helpers/colors";
 import { parsePickedDate } from "../../helpers/dates";
 import { shoppingBreakdown } from "../../helpers/shoppingBreakdown";
@@ -30,7 +30,7 @@ export default function CompletedSummary({ list, sessions, ledger }: {
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
   const scale = 10 ** shoppingMoneyDigits(list.currency);
   const money = (minor: number) => formatMoney(minor / scale);
-  const { total, latestDate, stores, categories } = shoppingBreakdown(sessions, ledger, list.currency);
+  const { total, latestDate, stores, categories, productCategories } = shoppingBreakdown(sessions, ledger, list.currency);
   const remaining = list.budget_minor === null ? null : list.budget_minor - total;
   const withinBudget = remaining !== null && remaining >= 0;
   const budgetColor = withinBudget ? colors.positive : colors.negative;
@@ -93,7 +93,7 @@ export default function CompletedSummary({ list, sessions, ledger }: {
       </View>)}
     </View>}
     {segments.length > 0 && <View style={styles.card}>
-      <Text variant="titleMedium">{t("Wydatki według kategorii")}</Text>
+      <Text variant="titleMedium">{t("Wydatki według kategorii sklepów")}</Text>
       <View style={styles.breakdown}>
         {total > 0 && <View style={styles.chart} accessible accessibilityLabel={`${t("Suma zakupów")} · ${money(total)}`}>
           <Svg width={120} height={120} viewBox="0 0 120 120">
@@ -115,6 +115,18 @@ export default function CompletedSummary({ list, sessions, ledger }: {
           </View>)}
         </View>
       </View>
+    </View>}
+    {productCategories.length > 0 && <View style={styles.card}>
+      <Text variant="titleMedium">{t("Wydatki według kategorii produktów")}</Text>
+      <Text variant="bodySmall" style={styles.meta}>{t("Ceny produktów przed korektami paragonów")}</Text>
+      {productCategories.map(category => {
+        const option = SHOPPING_PRODUCT_CATEGORIES.find(item => item.label === category.name);
+        return <View key={category.name} style={styles.storeRow}>
+          <MaterialCommunityIcons name={option?.icon ?? "tag-outline"} size={20} color={accent} />
+          <Text style={styles.metric}>{t(category.name)}</Text>
+          <Text variant="labelLarge">{money(category.amount)}</Text>
+        </View>;
+      })}
     </View>}
   </>;
 }

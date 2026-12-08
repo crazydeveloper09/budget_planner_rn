@@ -275,7 +275,7 @@ Day.propTypes = {
 const styles = StyleSheet.create({
   dotWrap: {
     position: "absolute",
-    top: 1,
+    top: 4,
     left: 0,
     right: 0,
     alignItems: "center",

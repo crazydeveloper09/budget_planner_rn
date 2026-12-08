@@ -25,3 +25,23 @@ export const shoppingSchema = `
   );
   CREATE INDEX IF NOT EXISTS ix_shopping_sessions_day ON shopping_sessions(user_id, status, day);
 `;
+
+const revision = `printf('%016d', MAX(CAST(substr(revision, 1, 16) AS INTEGER) + 1,
+  CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER))) || hex(randomblob(8))`;
+
+export const shoppingRevisionTriggers = `
+  CREATE TRIGGER IF NOT EXISTS shopping_revision_new_list AFTER INSERT ON shopping_lists BEGIN
+    UPDATE shopping_lists SET revision = ${revision} WHERE user_id = NEW.user_id AND id = NEW.id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS shopping_revision_update_list
+    AFTER UPDATE OF name, planned_date, budget_minor, status, items, deleted ON shopping_lists BEGIN
+    UPDATE shopping_lists SET revision = ${revision} WHERE user_id = NEW.user_id AND id = NEW.id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS shopping_revision_new_session AFTER INSERT ON shopping_sessions BEGIN
+    UPDATE shopping_lists SET revision = ${revision} WHERE user_id = NEW.user_id AND id = NEW.list_id;
+  END;
+  CREATE TRIGGER IF NOT EXISTS shopping_revision_update_session AFTER UPDATE ON shopping_sessions BEGIN
+    UPDATE shopping_lists SET revision = ${revision} WHERE user_id = NEW.user_id AND id = NEW.list_id;
+  END;
+  UPDATE shopping_lists SET revision = ${revision} WHERE revision = '';
+`;

@@ -1,7 +1,7 @@
 import type { Shop } from "../helpers/shops";
 import { randomUUID } from "expo-crypto";
 import { shoppingMoneyDigits, toShoppingMinor } from "../helpers/shoppingMoney";
-import { EXPENSE_CATEGORIES } from "../helpers/categories";
+import { EXPENSE_CATEGORIES, SHOPPING_PRODUCT_CATEGORIES } from "../helpers/categories";
 import { parsePickedDate, toIsoDate } from "../helpers/dates";
 import { Database, getDb, withDatabaseTransaction } from "./init";
 import { addTransaction, listTransactions } from "./transactions";
@@ -16,8 +16,9 @@ export type ShoppingItem = {
   estimate: number | null;
   notes: string;
   shop?: Shop;
+  productCategory?: string;
 };
-export type CartItem = Pick<ShoppingItem, "id" | "name" | "quantity" | "unit"> & { total: number };
+export type CartItem = Pick<ShoppingItem, "id" | "name" | "quantity" | "unit" | "productCategory"> & { total: number };
 type ListRow = {
   id: string; currency: string; name: string; planned_date: string | null;
   budget_minor: number | null; status: "active" | "completed" | "archived"; items: string;
@@ -44,21 +45,22 @@ const mapList = (row: ListRow): ShoppingList => ({ ...row, items: JSON.parse(row
 const mapSession = (row: SessionRow): ShoppingSession => ({ ...row, cart: JSON.parse(row.cart) });
 
 export async function readShopping(userId: number, currency: string) {
-  const db = await getDb();
-  const lists = await db.getAllAsync<ListRow>(
-    "SELECT * FROM shopping_lists WHERE user_id = ? AND currency = ? ORDER BY rowid DESC", [userId, currency]
-  );
-  const sessions = await db.getAllAsync<SessionRow>(
-    `SELECT s.* FROM shopping_sessions s JOIN shopping_lists l ON l.user_id = s.user_id AND l.id = s.list_id
-     WHERE s.user_id = ? AND l.currency = ? ORDER BY s.rowid DESC`, [userId, currency]
-  );
-  return { lists: lists.map(mapList), sessions: sessions.map(mapSession) };
+  return withDatabaseTransaction(async db => {
+    const lists = await db.getAllAsync<ListRow>(
+      "SELECT * FROM shopping_lists WHERE user_id = ? AND currency = ? AND deleted = 0 ORDER BY rowid DESC", [userId, currency]
+    );
+    const sessions = await db.getAllAsync<SessionRow>(
+      `SELECT s.* FROM shopping_sessions s JOIN shopping_lists l ON l.user_id = s.user_id AND l.id = s.list_id
+       WHERE s.user_id = ? AND l.currency = ? AND l.deleted = 0 ORDER BY s.rowid DESC`, [userId, currency]
+    );
+    return { lists: lists.map(mapList), sessions: sessions.map(mapSession) };
+  });
 }
 
 async function activeList(db: Database, userId: number, id: string): Promise<ShoppingList> {
   const row = await db.getFirstAsync<ListRow>(
     `SELECT l.* FROM shopping_lists l JOIN users u ON u.id = l.user_id AND u.currency = l.currency
-     WHERE l.user_id = ? AND l.id = ? AND l.status = 'active'`, [userId, id]
+     WHERE l.user_id = ? AND l.id = ? AND l.status = 'active' AND l.deleted = 0`, [userId, id]
   );
   if (!row) throw new Error("Lista jest niedostępna.");
   return mapList(row);
@@ -115,6 +117,7 @@ export async function changeShoppingItems(userId: number, listId: string, change
     for (const item of items) {
       if (!item.name.trim() || !item.unit.trim() || !Number.isSafeInteger(item.quantity) || item.quantity <= 0 ||
           item.quantity < purchasedQuantity(sessions, item.id) ||
+          (item.productCategory && !SHOPPING_PRODUCT_CATEGORIES.some(category => category.label === item.productCategory)) ||
           (item.shop && (!item.shop.name.trim() || !EXPENSE_CATEGORIES.some(category => category.label === item.shop?.category))) ||
           (item.estimate !== null && (!Number.isSafeInteger(item.estimate) || item.estimate < 0))) {
         throw new Error("Sprawdź nazwę, ilość i cenę.");
@@ -129,6 +132,14 @@ export async function archiveShoppingList(userId: number, listId: string) {
     await activeList(db, userId, listId);
     await db.runAsync("UPDATE shopping_sessions SET status = 'cancelled' WHERE user_id = ? AND list_id = ? AND status = 'in_progress'", [userId, listId]);
     await db.runAsync("UPDATE shopping_lists SET status = 'archived' WHERE user_id = ? AND id = ?", [userId, listId]);
+  });
+}
+
+export async function deleteShoppingList(userId: number, listId: string) {
+  await withDatabaseTransaction(async db => {
+    await activeList(db, userId, listId);
+    await db.runAsync("UPDATE shopping_sessions SET status = 'cancelled' WHERE user_id = ? AND list_id = ? AND status = 'in_progress'", [userId, listId]);
+    await db.runAsync("UPDATE shopping_lists SET deleted = 1 WHERE user_id = ? AND id = ?", [userId, listId]);
   });
 }
 
@@ -155,7 +166,7 @@ function pricedItem(list: ShoppingList, sessions: ShoppingSession[], itemId: str
   if (!item || !Number.isSafeInteger(input.quantity) || input.quantity <= 0 ||
       input.quantity > item.quantity - purchasedQuantity(sessions, itemId) ||
       !Number.isSafeInteger(input.total) || input.total < 0) throw new Error("Sprawdź ilość i cenę.");
-  return { id: itemId, name: item.name, unit: item.unit, ...input };
+  return { id: itemId, name: item.name, unit: item.unit, productCategory: item.productCategory, ...input };
 }
 
 export async function checkShoppingItem(userId: number, listId: string, itemId: string, shop: Shop | undefined, day: string, input: CartInput) {

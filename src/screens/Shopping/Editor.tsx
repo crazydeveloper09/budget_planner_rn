@@ -4,13 +4,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import DateTimePickerModal from "react-native-modal-datetime-picker";
 import { Button, IconButton, Text, TextInput } from "react-native-paper";
 import ExpenseNameInput from "../../components/ExpenseNameInput";
-import CategoryPicker from "../../components/CategoryPicker";
+import CategoryPicker, { CategoryTiles } from "../../components/CategoryPicker";
 import OwnerPicker from "../../components/OwnerPicker";
 import ReceiptAttach from "../../components/ReceiptAttach";
 import { useProfile } from "../../contexts/ProfileContext";
 import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import type { Transaction } from "../../db/interfaces";
 import { cartTotal, parseScaled, quantityScale, type ShoppingItem, type ShoppingSession } from "../../db/shopping";
+import { SHOPPING_PRODUCT_CATEGORIES } from "../../helpers/categories";
 import type { AppColors } from "../../helpers/colors";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
 import { shoppingMoneyDigits } from "../../helpers/shoppingMoney";
@@ -22,7 +23,7 @@ import { defaultShoppingUnit, shoppingUnitLabel } from "./units";
 
 export type EditorState =
   | { kind: "list"; name: string; date: string; budget: string }
-  | { kind: "item"; id?: string; name: string; quantity: string; unit: string; estimate: string; notes: string }
+  | { kind: "item"; id?: string; name: string; quantity: string; unit: string; estimate: string; notes: string; productCategory?: string }
   | { kind: "price"; item: ShoppingItem; quantity: string; price: string; shopName: string; shopCategory: string; sessionId?: string }
   | { kind: "checkout"; carts: CheckoutCart[]; date: string; payer: number | null; owner: number | null };
 
@@ -93,6 +94,8 @@ export default function Editor({
         {field("Jednostka", shoppingUnitLabel(editor.unit, t), unit => setEditor({ ...editor, unit: unit.trim() === t(defaultShoppingUnit) ? defaultShoppingUnit : unit }))}
         {field("Szacunkowa kwota", editor.estimate, estimate => setEditor({ ...editor, estimate }), true)}
         {field("Notatka", editor.notes, notes => setEditor({ ...editor, notes }))}
+        <CategoryTiles label="Kategoria produktu" categories={SHOPPING_PRODUCT_CATEGORIES} value={editor.productCategory ?? "Inne"}
+          onChange={productCategory => setEditor({ ...editor, productCategory })} />
       </>;
       break;
     case "price":

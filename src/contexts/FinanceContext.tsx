@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { postPaymentDraft } from "../db/paymentImports";
 import { finalizeShopping, type ShoppingCheckoutItem } from "../db/shopping";
 import { NewReceipt, NewTransaction, Receipt, Transaction } from "../db/interfaces";
 import {
@@ -32,7 +33,7 @@ type FinanceContextValue = {
   createLoan: (loan: Loan) => Promise<void>;
   changeLoan: (id: string, action: LoanAction) => Promise<void>;
   recordShopping: (items: ShoppingCheckoutItem[]) => Promise<Transaction[]>;
-  addEntry: (input: NewTransaction, options?: { receiptUris?: string[] }) => Promise<void>;
+  addEntry: (input: NewTransaction, options?: { receiptUris?: string[]; paymentDraftId?: string }) => Promise<void>;
   updateEntry: (id: number, input: NewTransaction) => Promise<void>;
   removeEntry: (id: number) => Promise<void>;
   addReceiptsToEntry: (entry: Transaction, sourceUris: string[]) => Promise<void>;
@@ -115,9 +116,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const addEntry = useCallback(
-    async (input: NewTransaction, options?: { receiptUris?: string[] }) => {
+    async (input: NewTransaction, options?: { receiptUris?: string[]; paymentDraftId?: string }) => {
       if (!profile) return;
-      const created = await insertTransaction(profile.id, input);
+      const created = options?.paymentDraftId
+        ? await postPaymentDraft(profile.id, options.paymentDraftId, input)
+        : await insertTransaction(profile.id, input);
+      if (!created) return;
       setEntries((current) => [created, ...current]);
       if (options?.receiptUris?.length) {
         await attachReceipts(created, options.receiptUris);

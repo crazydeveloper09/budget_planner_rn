@@ -108,4 +108,15 @@ Wybierz osobę, która płaciła.|Choose who paid.|Wähle aus, wer bezahlt hat.|
 szt.|pc.|Stk.|pièce(s)|pz|ud.|copë
 Zakupy muszą pozostać wydatkiem jednorazowym.|Shopping purchases must stay one-time expenses.|Einkäufe müssen einmalige Ausgaben bleiben.|Les achats doivent rester des dépenses ponctuelles.|Gli acquisti devono restare spese una tantum.|Las compras deben seguir siendo gastos puntuales.|Blerjet duhet të mbeten shpenzime njëherëshe.
 Migawka budżetu zawiera anulowane zakupy.|The budget snapshot contains reversed purchases.|Der Budgetstand enthält stornierte Einkäufe.|L’instantané du budget contient des achats annulés.|L’istantanea del budget contiene acquisti annullati.|La instantánea del presupuesto contiene compras anuladas.|Pamja e buxhetit përmban blerje të anuluara.
+Kategoria produktu|Product category|Produktkategorie|Catégorie du produit|Categoria del prodotto|Categoría del producto|Kategoria e produktit
+Żywność|Groceries|Lebensmittel|Alimentation|Alimentari|Alimentos|Ushqime
+Napoje|Drinks|Getränke|Boissons|Bevande|Bebidas|Pije
+Chemia domowa|Household cleaning|Haushaltsreiniger|Produits ménagers|Pulizia della casa|Limpieza del hogar|Produkte pastrimi
+Higiena i kosmetyki|Personal care|Körperpflege|Hygiène et beauté|Igiene e cura personale|Higiene y cuidado personal|Higjienë dhe kozmetikë
+Dla zwierząt|Pet supplies|Tierbedarf|Articles pour animaux|Prodotti per animali|Productos para mascotas|Produkte për kafshë
+Usuń listę|Delete list|Liste löschen|Supprimer la liste|Elimina lista|Eliminar lista|Fshi listën
+Usunąć listę i jej otwarte koszyki?|Delete this list and its open carts?|Liste und offene Warenkörbe löschen?|Supprimer la liste et ses paniers ouverts ?|Eliminare la lista e i carrelli aperti?|¿Eliminar la lista y sus cestas abiertas?|Të fshihet lista dhe shportat e hapura?
+Wydatki według kategorii sklepów|Spending by store category|Ausgaben nach Geschäftskategorie|Dépenses par catégorie de magasin|Spese per categoria di negozio|Gastos por categoría de tienda|Shpenzimet sipas kategorisë së dyqanit
+Wydatki według kategorii produktów|Spending by product category|Ausgaben nach Produktkategorie|Dépenses par catégorie de produit|Spese per categoria di prodotto|Gastos por categoría de producto|Shpenzimet sipas kategorisë së produktit
+Ceny produktów przed korektami paragonów|Item prices before receipt adjustments|Produktpreise vor Belegkorrekturen|Prix des produits avant ajustement des tickets|Prezzi dei prodotti prima delle rettifiche|Precios de productos antes de ajustes|Çmimet para korrigjimeve të faturës
 `);

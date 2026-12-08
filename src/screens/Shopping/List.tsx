@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Button, IconButton, Text } from "react-native-paper";
 import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 import {
-  archiveShoppingList, cancelListShopping, cartTotal, changeShoppingItems, purchasedQuantity, quantityScale,
+  archiveShoppingList, cancelListShopping, deleteShoppingList, cartTotal, changeShoppingItems, purchasedQuantity, quantityScale,
   type ShoppingItem,
   type ShoppingList, type ShoppingSession,
 } from "../../db/shopping";
@@ -81,6 +81,7 @@ export default function List({
         onPress={() => setEditor({ kind: "price", item, sessionId: session?.id, quantity: valueText(pending?.quantity ?? remaining, quantityScale), price: pending ? valueText(pending.total, scale) : "", shopName: item.shop?.name ?? "", shopCategory: item.shop?.category ?? "" })} />}
       <View style={styles.grow}>
         <Text variant="titleSmall">{item.name}</Text>
+        {item.productCategory && <Text variant="bodySmall" style={styles.meta}>{t(item.productCategory)}</Text>}
         {Boolean(item.notes) && <Text variant="bodySmall" style={styles.meta}>{item.notes}</Text>}
       </View>
       <View style={styles.quantity}>
@@ -182,6 +183,10 @@ export default function List({
     </View>}
     {canEdit && openCarts.length === 0 &&
       <Button style={styles.button} mode="outlined" onPress={() => confirm("Zamknąć listę zakupów?", () => archiveShoppingList(userId, list.id))}>{t("Zamknij listę")}</Button>}
+    {canEdit && <Button style={styles.button} textColor={colors.negative} icon="delete-outline" disabled={busy}
+      onPress={() => confirm("Usunąć listę i jej otwarte koszyki?", () => deleteShoppingList(userId, list.id))}>
+      {t("Usuń listę")}
+    </Button>}
     {children}
   </>;
 }

@@ -7,6 +7,10 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, Vi
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityIndicator } from "react-native-paper";
 import { useFinance } from "../../contexts/FinanceContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { boundProfileId } from "../../auth/profileSession";
+import { sessionSignal } from "../../api/client";
+import { syncShoppingLists } from "../../sync/shopping";
 import { useProfile } from "../../contexts/ProfileContext";
 import { useThemeStyles } from "../../contexts/ThemeContext";
 import {
@@ -44,7 +48,8 @@ export default function ShoppingScreen({ route, navigation }: Props) {
 }
 
 function ShoppingModule({ route, navigation }: Props) {
-  const { profile, members } = useProfile();
+  const { profile, members, ledgerStamp } = useProfile();
+  const { household } = useAuth();
   const userId = profile!.id;
   const currency = profile!.currency;
   const digits = shoppingMoneyDigits(currency);
@@ -71,6 +76,12 @@ function ShoppingModule({ route, navigation }: Props) {
     setReady(true);
   }, [userId, currency]);
 
+  const sync = useCallback(async () => {
+    if (household && boundProfileId() === userId && household.accountType === profile?.accountType) {
+      await syncShoppingLists(userId, household.id, sessionSignal());
+    }
+  }, [household, profile?.accountType, userId]);
+
   useFocusEffect(useCallback(() => {
     void reload().catch(() => Alert.alert(t("Nie udało się wczytać list zakupów")));
     if (route.params?.sessionId) {
@@ -79,7 +90,7 @@ function ShoppingModule({ route, navigation }: Props) {
       setListId(null);
       navigation.setParams({ sessionId: undefined });
     }
-  }, [currency, navigation, reload, route.params?.sessionId, t, userId]));
+  }, [ledgerStamp, navigation, reload, route.params?.sessionId, t]));
 
   const ledger = useMemo(() => new Map(entries.flatMap(entry =>
     entry.shoppingSessionId ? [[entry.shoppingSessionId, entry] as const] : []
@@ -121,6 +132,7 @@ function ShoppingModule({ route, navigation }: Props) {
       await task();
       if (close) setEditor(null);
       await reload();
+      void sync().then(reload).catch(() => undefined);
     } catch (error) {
       Alert.alert(t(error instanceof Error && hasTranslation(error.message) ? error.message : "Nie udało się zapisać"));
     } finally {
@@ -176,7 +188,7 @@ function ShoppingModule({ route, navigation }: Props) {
         const quantity = parseScaled(editor.quantity, 3);
         const estimate = parseScaled(editor.estimate, digits);
         if (quantity === null || (editor.estimate.trim() && estimate === null)) throw new Error("Sprawdź ilość i cenę.");
-        const item = { id: editor.id ?? randomUUID(), name: editor.name.trim(), quantity, unit: editor.unit.trim(), estimate, notes: editor.notes.trim() };
+        const item = { id: editor.id ?? randomUUID(), name: editor.name.trim(), quantity, unit: editor.unit.trim(), estimate, notes: editor.notes.trim(), productCategory: editor.productCategory };
         await changeShoppingItems(userId, list.id, items => editor.id ? items.map(old => old.id === editor.id ? { ...old, ...item } : old) : [...items, item]);
       } else if (editor.kind === "checkout") {
         const items = editor.carts.map(cart => {
