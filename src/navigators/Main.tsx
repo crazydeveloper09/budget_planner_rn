@@ -1,7 +1,7 @@
 import { useTranslation } from "../i18n/messages";
 import { FontAwesome, FontAwesome5, MaterialCommunityIcons } from "@expo/vector-icons";
 import { CommonActions, useNavigation } from "@react-navigation/native";
-import { useApplePaymentLinks } from "../payments/useApplePaymentLinks";
+import { usePaymentLinks } from "../payments/usePaymentLinks";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { StyleSheet, View } from "react-native";
 import { useProfile } from "../contexts/ProfileContext";
@@ -21,7 +21,7 @@ const MainNavigator = () => {
   const openPaymentInbox = () => navigation.dispatch(CommonActions.navigate({
     name: "Main", params: { screen: "Expenses", params: { screen: "Payment Inbox", initial: false } },
   }));
-  useApplePaymentLinks(openPaymentInbox);
+  usePaymentLinks(openPaymentInbox);
   const { profile } = useProfile();
   const { colors } = useAccent();
   const scene = { backgroundColor: colors.background };

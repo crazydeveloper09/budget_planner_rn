@@ -65,7 +65,10 @@ export function parseAndroidPayment(raw: {
   if (/\b(?:declined|failed|refund(?:ed)?|pending|odrzucon[aoe]|nieudana|zwrot|oczekuje)\b/iu.test(message)) return null;
   const promotion = /^(?:(?:get|earn|odbierz|zyskaj)\b.*)?\b(?:cashback|rewards?|offers?|ofert[ay]|promocj[aei]|nagrod[ay])\b/iu;
   if (promotion.test(raw.title.trim()) || promotion.test(raw.body.trim())) return null;
-  const matches = [...message.matchAll(money)].filter(match => paymentAmount(match[2] ?? match[3]) !== null);
+  // Expanded, compact and subtitle variants can show different currencies or cashback.
+  const matches = [raw.title, ...raw.body.split(/\r?\n/)]
+    .map(line => [...line.matchAll(money)].filter(match => paymentAmount(match[2] ?? match[3]) !== null))
+    .find(line => line.length > 0) ?? [];
   const values = matches.map(match => {
     const unit = (match[1] ?? match[4]).toUpperCase();
     return { amount: paymentAmount(match[2] ?? match[3])!, currency: symbols[unit] ?? unit };

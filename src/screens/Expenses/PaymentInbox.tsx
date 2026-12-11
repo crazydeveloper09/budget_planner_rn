@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert, AppState, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, AppState, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { Button, Checkbox, RadioButton, Text } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
@@ -89,6 +89,24 @@ export default function PaymentInbox({ navigation }: NativeStackScreenProps<Expe
     }
   };
 
+  const enablePaymentAlerts = async () => {
+    try {
+      const notifications = await import("expo-notifications");
+      await notifications.setNotificationChannelAsync("recognized-payments", {
+        name: t("Powiadomienia o rozpoznanych wydatkach"),
+        importance: notifications.AndroidImportance.DEFAULT,
+      });
+      const permission = await notifications.getPermissionsAsync();
+      if (permission.granted || !permission.canAskAgain) {
+        await Linking.openSettings();
+      } else {
+        await notifications.requestPermissionsAsync();
+      }
+    } catch {
+      Alert.alert(t("Nie udało się"));
+    }
+  };
+
   const scheme = Constants.expoConfig?.scheme ?? "budgetplanner";
   const appleTemplate = `${scheme}://payment?amount=12.34&currency=${profile?.currency ?? "PLN"}&card=karta1`;
 
@@ -171,6 +189,10 @@ export default function PaymentInbox({ navigation }: NativeStackScreenProps<Expe
                   {t(access ? "Zarządzaj dostępem do powiadomień" : "Włącz dostęp do powiadomień")}
                 </Button>
               ) : <Text variant="bodyMedium" style={{ color: colors.muted }}>{t("Import wymaga nowej wersji aplikacji na Androida.")}</Text>}
+              {androidPayments && access ? (
+                <Button style={[styles.button, { borderColor: surfaces.border }]} textColor={accent} mode="outlined"
+                  onPress={() => void enablePaymentAlerts()}>{t("Powiadomienia o rozpoznanych wydatkach")}</Button>
+              ) : null}
             </View>
           ) : Platform.OS === "ios" ? (
             <View style={styles.section}>

@@ -60,3 +60,12 @@ test("Curve receipts use a dash before the merchant and a separate card label", 
   assert.equal(draft.card, "Karta domowa");
   assert.equal(paymentRuleKey(draft), "curve:karta domowa:PLN");
 });
+
+test("uses the payment amount before secondary lines with currency conversion or rewards", () => {
+  const draft = parseAndroidPayment({
+    ...sample, title: "Curve", body: "72.10 zł – Sklep spożywczy\n💳 Karta domowa\n15.00 EUR",
+  });
+  assert.equal(draft.amount, 72.1);
+  assert.equal(draft.merchant, "Sklep spożywczy");
+  assert.equal(draft.currency, "PLN");
+});

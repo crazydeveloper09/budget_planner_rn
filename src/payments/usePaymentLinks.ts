@@ -5,7 +5,7 @@ import { useTranslation } from "../i18n/messages";
 import { parseApplePayment } from "./draft";
 import { enqueueLocalPayment } from "./inbox";
 
-export function useApplePaymentLinks(openInbox: () => void) {
+export function usePaymentLinks(openInbox: () => void) {
   const t = useTranslation();
   const translate = useRef(t);
   translate.current = t;
@@ -14,10 +14,14 @@ export function useApplePaymentLinks(openInbox: () => void) {
   const last = useRef<{ url: string; time: number } | undefined>(undefined);
 
   useEffect(() => {
-    if (Platform.OS !== "ios") return;
+    if (Platform.OS !== "ios" && Platform.OS !== "android") return;
     const scheme = Constants.expoConfig?.scheme ?? "budgetplanner";
     if (typeof scheme !== "string") return;
     const receive = (url: string) => {
+      if (Platform.OS === "android") {
+        if (url === `${scheme}://payment-inbox`) open.current();
+        return;
+      }
       const time = Date.now();
       if (!url.startsWith(`${scheme}://payment?`)) return;
       if (last.current?.url === url && time - last.current.time < 3000) return;
