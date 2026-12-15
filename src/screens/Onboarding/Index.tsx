@@ -31,6 +31,7 @@ import { useAccent, useThemeStyles } from "../../contexts/ThemeContext";
 
 type OnboardingScreenProps = {
   onLoginPress: () => void;
+  onChildJoin: () => void;
 };
 
 const TYPE_PUNCH: Record<AccountType, string> = {
@@ -39,7 +40,7 @@ const TYPE_PUNCH: Record<AccountType, string> = {
   business: "Firma bez chaosu w Excelu",
 };
 
-const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => {
+const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress, onChildJoin }) => {
   const styles = useThemeStyles(createStyles);
   const t = useTranslation();
   const { language } = useLanguage();
@@ -185,10 +186,16 @@ const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onLoginPress }) => 
               <Text accessibilityRole="header" style={styles.heroTitle}>{heroTitle}</Text>
               {heroDeck ? <Text style={styles.heroDeck}>{heroDeck}</Text> : null}
               {step === 1 ? (
-                <Pressable onPress={goLogin} style={styles.loginPill} hitSlop={8}>
-                  <MaterialCommunityIcons name="login" size={16} color="#fff" />
-                  <Text style={styles.loginPillText}>{t("Mam już konto — zaloguj mnie")}</Text>
-                </Pressable>
+                <>
+                  <Pressable onPress={goLogin} style={styles.loginPill} hitSlop={8}>
+                    <MaterialCommunityIcons name="login" size={16} color="#fff" />
+                    <Text style={styles.loginPillText}>{t("Mam już konto — zaloguj mnie")}</Text>
+                  </Pressable>
+                  <Pressable onPress={onChildJoin} style={styles.loginPill} hitSlop={8}>
+                    <MaterialCommunityIcons name="account-child-outline" size={16} color="#fff" />
+                    <Text style={styles.loginPillText}>{t("Dołącz jako dziecko")}</Text>
+                  </Pressable>
+                </>
               ) : null}
             </View>
 

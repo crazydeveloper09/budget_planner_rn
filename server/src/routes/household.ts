@@ -346,6 +346,7 @@ router.put("/households/snapshot", requireAccess, async (req, res) => {
       const name = person.name.trim();
       const previous = household.people.find((item) => item.name === name);
       return {
+        ...(previous?._id ? { _id: previous._id } : {}),
         name,
         role: person.role === "employee" ? "employee" : "family",
         dailySaldo: hasCipher ? null : typeof person.dailySaldo === "number" ? person.dailySaldo : null,

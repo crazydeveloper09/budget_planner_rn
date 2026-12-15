@@ -3,6 +3,7 @@ import mongoose, { Schema } from "mongoose";
 export type AccountType = "personal" | "business" | "family";
 
 export type HouseholdPerson = {
+  _id?: mongoose.Types.ObjectId;
   name: string;
   role: "family" | "employee";
   dailySaldo: number | null;

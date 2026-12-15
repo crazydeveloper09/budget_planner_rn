@@ -1,6 +1,9 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Platform, StatusBar, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
+import * as SecureStore from "expo-secure-store";
+import FamilyPlanScreen from "../screens/Family/Index";
+import ChildJoin from "../screens/Family/ChildJoin";
 import { useNavigation } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as SplashScreen from "expo-splash-screen";
@@ -16,7 +19,8 @@ const Stack = createNativeStackNavigator();
 
 function OnboardingRoute() {
   const navigation = useNavigation();
-  return <OnboardingScreen onLoginPress={() => navigation.navigate("Auth" as never)} />;
+  return <OnboardingScreen onLoginPress={() => navigation.navigate("Auth" as never)}
+    onChildJoin={() => navigation.navigate("FamilyChildJoin" as never)} />;
 }
 
 const RootNavigator = () => {
@@ -25,7 +29,11 @@ const RootNavigator = () => {
   const frame = useSafeAreaFrame();
   const { isReady: authReady } = useAuth();
   const { isReady, profile } = useProfile();
-  const booting = !authReady || !isReady;
+  const [childToken, setChildToken] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    void SecureStore.getItemAsync("family-child-session").then(setChildToken).catch(() => setChildToken(null));
+  }, []);
+  const booting = !authReady || !isReady || childToken === undefined;
 
   useEffect(() => {
     if (!booting) void SplashScreen.hideAsync().catch(() => undefined);
@@ -45,7 +53,13 @@ const RootNavigator = () => {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      {profile ? (
+      {childToken ? (
+        <Stack.Screen name="FamilyChild" key="child">
+          {() => <FamilyPlanScreen token={childToken} onExit={() => {
+            void SecureStore.deleteItemAsync("family-child-session").then(() => setChildToken(null)).catch(() => undefined);
+          }} />}
+        </Stack.Screen>
+      ) : profile ? (
         <>
           <Stack.Screen name="Main" component={MainNavigator} />
           <Stack.Screen name="Auth" component={AuthScreen} />
@@ -53,6 +67,12 @@ const RootNavigator = () => {
       ) : (
         <>
           <Stack.Screen name="Onboarding" component={OnboardingRoute} />
+          <Stack.Screen name="FamilyChildJoin">
+            {({ navigation }) => <ChildJoin onBack={() => navigation.goBack()} onJoin={async token => {
+              await SecureStore.setItemAsync("family-child-session", token);
+              setChildToken(token);
+            }} />}
+          </Stack.Screen>
           <Stack.Screen name="Auth" component={AuthScreen} />
         </>
       )}

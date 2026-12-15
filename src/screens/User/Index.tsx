@@ -236,6 +236,20 @@ const UserIndexScreen: React.FC = () => {
 
       </View>
 
+      {isFamily ? <Pressable
+        onPress={() => navigation.navigate("FamilyPlan" as never)}
+        style={[styles.rankCta, { backgroundColor: surfaces.surface }]}
+        accessibilityRole="button"
+      >
+        <View style={[styles.rankIcon, { backgroundColor: accentFill }]}>
+          <MaterialCommunityIcons name="calendar-check-outline" size={28} color="#fff" />
+        </View>
+        <View style={styles.rankCopy}>
+          <Text style={styles.rankTitle}>{t("Kalendarz i obowiązki")}</Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={accent} />
+      </Pressable> : null}
+
       <Pressable
         onPress={() => navigation.navigate("MyShops" as never)}
         style={[styles.rankCta, { backgroundColor: surfaces.surface }]}

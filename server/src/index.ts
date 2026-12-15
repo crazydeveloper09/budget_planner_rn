@@ -15,6 +15,7 @@ import shoppingRoutes from "./routes/shopping.js";
 import { Household } from "./models/Household.js";
 import authRoutes from "./routes/auth.js";
 import householdRoutes from "./routes/household.js";
+import familyPlanRoutes from "./routes/familyPlan.js";
 import feedbackRoutes from "./routes/feedback.js";
 import legalRoutes from "./routes/legal.js";
 
@@ -74,6 +75,7 @@ async function main() {
   app.use(legalRoutes);
   app.use(feedbackRoutes);
   app.use(shoppingRoutes);
+  app.use(familyPlanRoutes);
   app.use("/auth", authRoutes);
   app.use("/", householdRoutes);
 

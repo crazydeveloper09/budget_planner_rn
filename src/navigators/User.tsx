@@ -7,6 +7,7 @@ import DailyBudgetScreen from "../screens/User/DailyBudget";
 import WalletHistoryScreen from "../screens/User/WalletHistory";
 import RankingsScreen from "../screens/User/Rankings";
 import MyShopsScreen from "../screens/User/MyShops";
+import FamilyPlanScreen from "../screens/Family/Index";
 import UserIndexScreen from "../screens/User/Index";
 import LoansScreen, { EditLoanScreen, LoanDetailsScreen, NewLoanScreen } from "../screens/Loans/Index";
 import { roundedScreenLayout } from "./RoundedScreen";
@@ -25,6 +26,7 @@ const UserNavigator = () => {
           component={UserIndexScreen}
           options={{ headerTitle: t("Profil") }}
         />
+        <Stack.Screen name="FamilyPlan" component={FamilyPlanScreen} options={{ headerTitle: t("Kalendarz i obowiązki") }} />
         <Stack.Screen name="MyShops" component={MyShopsScreen} options={{ headerTitle: t("Moje sklepy") }} />
         <Stack.Screen
           name="GoalDetails"

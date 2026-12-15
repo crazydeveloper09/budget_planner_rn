@@ -6,6 +6,7 @@ import { mainTranslations } from "../navigators/translations";
 import { notificationTranslations } from "../notifications/translations";
 import { authTranslations } from "../screens/Auth/translations";
 import { chatTranslations } from "../screens/Chat/translations";
+import { familyPlanTranslations } from "../screens/Family/translations";
 import { expensesTranslations } from "../screens/Expenses/translations";
 import { loansTranslations } from "../screens/Loans/translations";
 import { onboardingTranslations } from "../screens/Onboarding/translations";
@@ -22,6 +23,7 @@ const catalogs = [
   authTranslations,
   chatTranslations,
   expensesTranslations,
+  familyPlanTranslations,
   loansTranslations,
   onboardingTranslations,
   receiptsTranslations,
