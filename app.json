@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": false,
     "owner": "crazydev09",
-    "runtimeVersion": "1.0.0",
+    "runtimeVersion": "1.0.1",
     "updates": {
       "url": "https://u.expo.dev/b549f52a-718d-4165-9f19-bbbacd8b89f7",
       "fallbackToCacheTimeout": 0,
@@ -39,7 +39,10 @@
         "backgroundColor": "#702963"
       },
       "edgeToEdgeEnabled": true,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "blockedPermissions": [
+        "android.permission.WRITE_CALENDAR"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -71,6 +74,13 @@
         "expo-notifications",
         {
           "color": "#702963"
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Budget Planner wyświetla wydarzenia z wybranych kalendarzy telefonu.",
+          "remindersPermission": false
         }
       ]
     ],

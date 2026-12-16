@@ -1,6 +1,7 @@
 import { boundProfileId } from "../../auth/profileSession";
 import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
+import { deviceEventTime, isEventOn, useDeviceCalendar, type DeviceCalendar } from "./deviceCalendar";
 import CountTabs from "../../components/CountTabs";
 import FamilyAvatar, { FAMILY_AVATAR_SIZE } from "./FamilyAvatar";
 import { hexToRGB } from "../../helpers/colors";
@@ -12,7 +13,7 @@ import ViewTabs from "../../components/ViewTabs";
 import { digestStringAsync, CryptoDigestAlgorithm } from "expo-crypto";
 import { useOfflinePlan } from "./useOfflinePlan";
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Alert, Linking, Modal, Pressable, ScrollView, Share, StyleSheet, useWindowDimensions, View } from "react-native";
 import { ActivityIndicator, Button, IconButton, ProgressBar, Text, TextInput } from "react-native-paper";
 import Svg, { Circle } from "react-native-svg";
 import CalendarPicker from "react-native-calendar-picker";
@@ -99,6 +100,9 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
   const [day, setDay] = useState(toIsoDate(new Date()));
   const [tab, setTab] = useState<"today" | "calendar" | "progress">("today");
   const [agendaFilter, setAgendaFilter] = useState<"all" | PlanItem["kind"]>("all");
+  const device = useDeviceCalendar(token || preview ? undefined : profile?.id, day, focused);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarSelection, setCalendarSelection] = useState<{ calendars: DeviceCalendar[]; ids: string[]; denied?: boolean }>();
   const [agendaMember, setAgendaMember] = useState("");
   const calendar = tab === "calendar";
   const [previewPlan, setPreviewPlan] = useState(preview);
@@ -149,10 +153,11 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
     if (preview) return;
     setForm(undefined);
     setInvite(undefined);
+    setCalendarSelection(undefined);
     setMemberId("");
     setAgendaMember("");
     setActivePreview(undefined);
-  }, [householdId, userId, token, preview]);
+  }, [householdId, userId, profile?.id, token, preview]);
 
   const post = async (data: Record<string, unknown>, after?: (response: { code?: string }) => void) => {
     if (preview) {
@@ -183,19 +188,35 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
   const level = familyLevel(xp);
   const rewards = personal ? [] : plan?.rewards.filter(item => item.memberId === person?.id) ?? [];
   const canClaimReward = Boolean(token || preview || (business && (!plan?.admin || person?.id === userId)));
-  const items = (plan?.items ?? []).filter(item => occursOn(item, day)).sort((a, b) => a.time.localeCompare(b.time));
   const selectedDate = parsePickedDate(day);
+  const deviceItems = device.events.map(event => {
+    const date = isEventOn(event, selectedDate) ? day : toIsoDate(event.start);
+    const startDay = parsePickedDate(toIsoDate(event.start));
+    const item: PlanItem & { calendarLabel: string; allDay: boolean } = {
+      id: `device:${event.id}`, title: event.title || t("Wydarzenie bez tytułu"), kind: "event",
+      date, time: deviceEventTime(event, parsePickedDate(date)), memberId: null, repeat: "none", xp: 0,
+      calendarLabel: device.calendars.find(calendar => calendar.id === event.calendarId)?.title || t("Kalendarz telefonu"),
+      allDay: event.allDay,
+    };
+    return { event, item, next: { ...item, date: toIsoDate(event.start), time: deviceEventTime(event, startDay) } };
+  });
+  const externalById = new Map(deviceItems.map(({ item }) => [item.id, item]));
+  const items = [
+    ...(plan?.items ?? []).filter(item => occursOn(item, day)),
+    ...deviceItems.filter(({ event }) => isEventOn(event, selectedDate)).map(({ item }) => item),
+  ].sort((a, b) => a.time.localeCompare(b.time));
   const completedTasks = new Set(plan?.completions.filter(entry => entry.date === day)
     .map(entry => `${entry.itemId}:${entry.memberId}`));
   const selectedMember = plan?.people.some(member => member.id === agendaMember) ? agendaMember : "";
-  const memberAgenda = items.filter(item => !selectedMember || item.memberId === null || item.memberId === selectedMember);
+  const memberAgenda = items.filter(item => !selectedMember ||
+    (!externalById.has(item.id) && (item.memberId === null || item.memberId === selectedMember)));
   const agenda = memberAgenda.filter(item => agendaFilter === "all" || item.kind === agendaFilter);
   const filterCounts = {
     all: memberAgenda.length,
     task: memberAgenda.filter(item => item.kind === "task").length,
     event: memberAgenda.filter(item => item.kind === "event").length,
   };
-  const nextEvent = findNextEvent(plan?.items ?? [], new Date());
+  const nextEvent = findNextEvent([...(plan?.items ?? []), ...deviceItems.map(({ next }) => next)], new Date());
   const tasks = items.filter(item => item.kind === "task");
   const doneCount = tasks.filter(item => completedTasks.has(`${item.id}:${item.memberId}`)).length;
   const ratio = tasks.length ? doneCount / tasks.length : 0;
@@ -298,6 +319,27 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
   const selectDay = (date: string) => {
     setDay(date);
   };
+  const configureCalendars = async () => {
+    if (calendarLoading) return;
+    setCalendarLoading(true);
+    try {
+      const calendars = await device.open();
+      setCalendarSelection({ calendars: calendars ?? [], ids: device.ids, denied: calendars === null });
+    } catch {
+      Alert.alert(t("Nie udało się otworzyć kalendarzy telefonu."));
+    } finally {
+      setCalendarLoading(false);
+    }
+  };
+  const saveCalendars = async () => {
+    if (!calendarSelection) return;
+    try {
+      await device.save(calendarSelection.ids);
+      setCalendarSelection(undefined);
+    } catch {
+      Alert.alert(t("Nie udało się"));
+    }
+  };
   const openTab = (next: typeof tab) => {
     setTab(next);
     if (next === "today") selectDay(currentDay);
@@ -344,6 +386,10 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
             ["progress", "chart-bar", "Postępy"],
           ]} onChange={openTab} />
           {tab !== "progress" ? <>
+          {device.available ? <Button icon="calendar-sync-outline" compact style={styles.button} mode="outlined"
+            textColor={accent} loading={calendarLoading} disabled={calendarLoading} onPress={() => void configureCalendars()}>
+            {t("Kalendarze telefonu")}
+          </Button> : null}
           <View style={card}>
             {calendar ? <CalendarPicker width={Math.max(240, width - 62)} selectedStartDate={parsePickedDate(day)} initialDate={parsePickedDate(day)}
               startFromMonday selectedDayColor={accentFill} selectedDayTextColor="#fff"
@@ -455,6 +501,7 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
               <Text style={{ color: colors.muted }}>{t("Brak wydarzeń i obowiązków w tym dniu.")}</Text>
             </View> : agenda.map(item => {
               const done = completedTasks.has(`${item.id}:${item.memberId}`);
+              const external = externalById.get(item.id);
               return <View style={[styles.row, styles.item, { backgroundColor: done ? colors.positiveSurface : cardBackground, borderColor: colors.divider }]} key={item.id}>
                 <View style={styles.checkboxSlot}>
                   {item.kind === "task" ? <IconButton style={styles.check} icon={done ? "checkbox-marked" : "checkbox-blank-outline"}
@@ -471,14 +518,15 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
                   <Text variant="titleMedium" style={done ? styles.completed : undefined}>{item.title}</Text>
                   <Text style={{ color: colors.muted }}>{[
                     item.time, plan.people.find(person => person.id === item.memberId)?.name,
-                    item.kind === "event" ? t("Wydarzenie") : null,
+                    external?.allDay ? t("Cały dzień") : null,
+                    external?.calendarLabel ?? (item.kind === "event" ? t("Wydarzenie") : null),
                   ].filter(Boolean).join(" · ")}</Text>
                 </View>
                 {item.kind === "task" && item.xp > 0 ? <View style={[styles.xp, { backgroundColor: done ? colors.positiveSurface : surfaces.surfaceStrong }]}>
                   <MaterialCommunityIcons name="star-outline" size={15} color={done ? colors.positive : accent} />
                   <Text variant="labelMedium" style={{ color: done ? colors.positive : accent }}>+{item.xp} XP</Text>
                 </View> : null}
-                {plan.admin ? <IconButton style={styles.arrow} icon="dots-vertical" accessibilityLabel={item.title}
+                {plan.admin && !external ? <IconButton style={styles.arrow} icon="dots-vertical" accessibilityLabel={item.title}
                   disabled={busy} onPress={() => {
                     const editLabel = t(item.kind === "event" ? "Edytuj wydarzenie" : "Edytuj obowiązek");
                     Alert.alert(item.title, undefined, [
@@ -644,6 +692,33 @@ export default function FamilyPlanScreen({ token, onExit, preview }: { token?: s
           : <TextInput mode="outlined" outlineStyle={styles.button} label={t("Imię dziecka")} autoCapitalize="words"
               value={invite.name} maxLength={120} disabled={busy} onChangeText={name => setInvite({ name })} />}
       </FamilyModal> : null}
+      {calendarSelection ? <FamilyModal title={t("Kalendarze telefonu")} icon="calendar-sync-outline" busy={false}
+        onClose={() => setCalendarSelection(undefined)} actions={calendarSelection.denied ? <>
+          {button("Zamknij", () => setCalendarSelection(undefined))}
+          {button("Otwórz ustawienia", () => void Linking.openSettings().catch(() => Alert.alert(t("Nie udało się"))), true)}
+        </> : <>
+          {button("Anuluj", () => setCalendarSelection(undefined))}
+          {button("Zapisz", () => void saveCalendars(), true)}
+        </>}>
+        <Text style={{ color: colors.muted }}>{t(calendarSelection.denied
+          ? "Zezwól aplikacji na odczyt kalendarzy w ustawieniach telefonu."
+          : "Wybierz kalendarze Google, Apple, Outlook lub inne dodane w telefonie. Wydarzenia widać tylko na tym urządzeniu.")}</Text>
+        {!calendarSelection.denied && calendarSelection.calendars.length === 0
+          ? <Text>{t("Brak kalendarzy. Dodaj konto w ustawieniach telefonu.")}</Text> : null}
+        {calendarSelection.calendars.map(calendar => {
+          const checked = calendarSelection.ids.includes(calendar.id);
+          return <Pressable key={calendar.id} accessibilityRole="checkbox" accessibilityState={{ checked }}
+            style={[styles.calendarChoice, { backgroundColor: checked ? softAccent : colors.panel, borderColor: checked ? accent : colors.divider }]}
+            onPress={() => setCalendarSelection(current => current ? { ...current, ids: checked
+              ? current.ids.filter(id => id !== calendar.id) : [...current.ids, calendar.id] } : undefined)}>
+            <MaterialCommunityIcons name={checked ? "checkbox-marked" : "checkbox-blank-outline"} size={22} color={accent} />
+            <View style={styles.grow}>
+              <Text variant="titleSmall">{calendar.title}</Text>
+              {calendar.source ? <Text variant="bodySmall" style={{ color: colors.muted }}>{calendar.source}</Text> : null}
+            </View>
+          </Pressable>;
+        })}
+      </FamilyModal> : null}
       {activePreview ? <Modal animationType="slide" onRequestClose={() => setActivePreview(undefined)}>
         <FamilyPlanScreen preview={activePreview} onExit={() => setActivePreview(undefined)} />
       </Modal> : null}
@@ -659,6 +734,7 @@ const styles = StyleSheet.create({
   item: { minHeight: 58, paddingVertical: 6, paddingHorizontal: 6, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
   completed: { textDecorationLine: "line-through" },
   dateNavigation: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  calendarChoice: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderWidth: 1, borderRadius: 13 },
   nextEvent: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 13 },
   ring: { width: 64, height: 64, alignItems: "center", justifyContent: "center" },
   ringLabel: { position: "absolute" },
