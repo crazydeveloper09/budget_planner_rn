@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, PermissionsAndroid, Platform } from "react-native";
+import { requireOptionalNativeModule } from "expo";
 import type { ExpoCalendarEvent } from "expo-calendar";
 import { parsePickedDate, toIsoDate } from "../../helpers/dates";
 
@@ -15,6 +16,7 @@ export type DeviceEvent = {
 };
 
 const nextDate = (date: Date, count: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+const hasNativeCalendar = Platform.OS !== "web" && Boolean(requireOptionalNativeModule("CalendarNext"));
 const loadCalendar = () => import("expo-calendar");
 
 function eventDate(date: Date | string, allDay: boolean) {
@@ -43,7 +45,7 @@ export function deviceEventTime(event: DeviceEvent, day: Date) {
 }
 
 export function useDeviceCalendar(profileId: number | undefined, day: string, focused: boolean) {
-  const key = profileId === undefined || Platform.OS === "web" ? undefined : `device-calendars.profile.${profileId}`;
+  const key = profileId === undefined || !hasNativeCalendar ? undefined : `device-calendars.profile.${profileId}`;
   const currentKey = useRef(key);
   currentKey.current = key;
   const [preferences, setPreferences] = useState<{ key: string; ids: string[] }>();
