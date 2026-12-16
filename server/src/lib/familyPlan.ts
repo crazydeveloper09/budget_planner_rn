@@ -10,7 +10,7 @@ export type PlanItem = {
 };
 export type Completion = { itemId: string; memberId: string; date: string; xp: number };
 export type Reward = { id: string; title: string; memberId: string; level: number; claimed?: boolean };
-export type Person = { id: string; name: string };
+export type Person = { id: string; name: string; avatar?: string };
 export type FamilyPlanView = {
   admin: boolean;
   person: Person | null;

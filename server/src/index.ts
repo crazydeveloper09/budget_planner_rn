@@ -70,7 +70,7 @@ async function main() {
   app.use(cors());
   app.use(express.json({ limit: "8mb" }));
   app.get("/health", (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, revision: process.env.RAILWAY_GIT_COMMIT_SHA, calendarOfflineSync: true });
   });
   app.use(legalRoutes);
   app.use(feedbackRoutes);

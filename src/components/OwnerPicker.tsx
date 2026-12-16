@@ -1,6 +1,6 @@
 import type { AppColors } from "../helpers/colors";
 import { useTranslation } from "../i18n/messages";
-import React from "react";
+import React, { type ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -23,25 +23,16 @@ function initials(name: string) {
 }
 
 export default function OwnerPicker({ members, value, onChange, purpose = "owner" }: OwnerPickerProps) {
-  const styles = useThemeStyles(createStyles);
   const t = useTranslation();
-  const { accent, surfaces, accentFill } = useAccent();
   const selected = value ?? SHARED_OWNER_ID;
   const choosingPayer = purpose === "payer";
   const title = t(choosingPayer ? "Kto płacił?" : purpose === "income" ? "Do czyjego portfela?" : "Dla kogo");
 
-  if (members.length === 0) {
-    return purpose === "owner" ? null : (
-      <View style={styles.wrap}>
-        <Text style={styles.label}>{title}</Text>
-        <Text style={styles.hint}>{t("Najpierw dodaj domownika w profilu.")}</Text>
-      </View>
-    );
-  }
+  if (members.length === 0 && purpose === "owner") return null;
 
   const options = [
     ...(purpose === "owner" ? [
-      { id: SHARED_OWNER_ID, label: t("Wspólny"), hint: t("Cała rodzina"), kind: "shared" as const },
+      { id: SHARED_OWNER_ID, label: t("Wspólny"), hint: t("Cała rodzina"), icon: "home-heart" as const },
     ] : []),
     ...members.map((member) => ({
       id: member.id,
@@ -49,50 +40,72 @@ export default function OwnerPicker({ members, value, onChange, purpose = "owner
       hint: t(purpose !== "owner"
         ? "Saldo osobiste"
         : member.role === "employee" ? "Pracownik" : "Członek rodziny"),
-      kind: "person" as const,
     })),
   ];
+
+  return <ChoicePicker title={title} options={options} value={selected}
+    emptyHint={t("Najpierw dodaj domownika w profilu.")}
+    onChange={id => onChange(id === SHARED_OWNER_ID ? null : id)} />;
+}
+
+type ChoiceOption<Id extends string | number> = {
+  id: Id;
+  label: string;
+  hint?: string;
+  icon?: ComponentProps<typeof MaterialCommunityIcons>["name"];
+};
+
+export function ChoicePicker<Id extends string | number>({ title, options, value, onChange, emptyHint, disabled }: {
+  title: string;
+  options: readonly ChoiceOption<Id>[];
+  value: Id;
+  onChange: (id: Id) => void;
+  emptyHint?: string;
+  disabled?: boolean;
+}) {
+  const styles = useThemeStyles(createStyles);
+  const { accent, surfaces, accentFill } = useAccent();
+
+  if (options.length === 0) {
+    return <View style={styles.wrap}>
+      <Text style={styles.label}>{title}</Text>
+      <Text style={styles.hint}>{emptyHint}</Text>
+    </View>;
+  }
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{title}</Text>
       <View style={styles.list}>
         {options.map((option) => {
-          const isSelected = option.id === selected;
+          const isSelected = option.id === value;
           return (
             <Pressable
               key={option.id}
               accessibilityRole="radio"
-              accessibilityState={{ checked: isSelected }}
-              onPress={() => onChange(option.id === SHARED_OWNER_ID ? null : option.id)}
+              accessibilityState={{ checked: isSelected, disabled }}
+              disabled={disabled}
+              onPress={() => onChange(option.id)}
               style={[
                 styles.card,
                 { backgroundColor: surfaces.surface },
                 isSelected && { borderColor: accent, backgroundColor: surfaces.surfaceStrong },
               ]}
             >
-              {option.kind === "shared" ? (
-                <View style={[styles.avatar, { backgroundColor: isSelected ? accentFill : surfaces.surfaceStrong }]}>
-                  <MaterialCommunityIcons
-                    name="home-heart"
-                    size={22}
-                    color={isSelected ? "#fff" : accent}
-                  />
-                </View>
-              ) : (
-                <View style={[styles.avatar, { backgroundColor: isSelected ? accentFill : surfaces.surfaceStrong }]}>
+              <View style={[styles.avatar, { backgroundColor: isSelected ? accentFill : surfaces.surfaceStrong }]}>
+                {option.icon ? (
+                  <MaterialCommunityIcons name={option.icon} size={22} color={isSelected ? "#fff" : accent} />
+                ) : (
                   <Text style={[styles.initials, { color: isSelected ? "#fff" : accent }]}>
                     {initials(option.label)}
                   </Text>
-                </View>
-              )}
+                )}
+              </View>
               <View style={styles.copy}>
                 <Text numberOfLines={1} style={[styles.name, isSelected && { color: accent }]}>
                   {option.label}
                 </Text>
-                <Text numberOfLines={1} style={styles.hint}>
-                  {option.hint}
-                </Text>
+                {option.hint ? <Text numberOfLines={1} style={styles.hint}>{option.hint}</Text> : null}
               </View>
               {isSelected ? (
                 <MaterialCommunityIcons name="check-circle" size={20} color={accent} />

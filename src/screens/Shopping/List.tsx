@@ -1,3 +1,4 @@
+import CountTabs from "../../components/CountTabs";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -105,17 +106,11 @@ export default function List({
       onPress={() => setEditor({ kind: "item", name: "", quantity: "1", unit: defaultShoppingUnit, estimate: "", notes: "" })}>
       {t("Dodaj produkt")}
     </Button>}
-    <View style={[styles.filters, { backgroundColor: surfaces.surface }]} accessibilityRole="tablist">
-      {([
-        ["all", "Wszystkie", summary.itemCount],
-        ["missing", "Do kupienia", missingItems.length],
-        ["purchased", "Kupione", summary.complete],
-      ] as const).map(([id, label, count]) => <Pressable key={id} accessibilityRole="tab"
-        accessibilityState={{ selected: filter === id }} onPress={() => setFilter(id)}
-        style={[styles.filter, { backgroundColor: filter === id ? accentFill : "transparent" }]}>
-        <Text variant="labelMedium" style={filter === id ? { color: "#fff" } : undefined}>{t(label)} ({count})</Text>
-      </Pressable>)}
-    </View>
+    <CountTabs value={filter} onChange={setFilter} options={[
+      ["all", "Wszystkie", summary.itemCount],
+      ["missing", "Do kupienia", missingItems.length],
+      ["purchased", "Kupione", summary.complete],
+    ]} />
     {filter !== "purchased" && (missingItems.length > 0 || openCarts.length > 0) && <View style={styles.section}>
       {sectionHeader("missing", t("Brakujące"), missingItems.length, "basket-outline")}
       {!collapsed.has("missing") && (missingItems.length ? missingItems.map(renderItem) :
@@ -198,8 +193,6 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   buttonContent: { minHeight: 44 },
   addLabel: { fontSize: 17, lineHeight: 23, fontFamily: "MontserratSemiBold" },
   itemAction: { margin: 0, width: 38, height: 44 },
-  filters: { flexDirection: "row", gap: 6, padding: 4, borderRadius: 14 },
-  filter: { flex: 1, minHeight: 40, justifyContent: "center", alignItems: "center", borderRadius: 10, paddingHorizontal: 3 },
   section: { borderRadius: 14, overflow: "hidden", backgroundColor: colors.panel, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.divider },
   sectionHeader: { flexDirection: "row", alignItems: "center", minHeight: 43, paddingHorizontal: 12, gap: 8 },
   sectionTitle: { flex: 1, fontWeight: "700" },

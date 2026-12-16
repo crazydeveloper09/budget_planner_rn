@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Platform, StatusBar, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
+import FamilyBackgroundSync from "../screens/Family/FamilyBackgroundSync";
 import FamilyPlanScreen from "../screens/Family/Index";
 import ChildJoin from "../screens/Family/ChildJoin";
 import { useNavigation } from "@react-navigation/native";
@@ -79,7 +80,8 @@ const RootNavigator = () => {
     </Stack.Navigator>
   );
 
-  if (Platform.OS !== "android") return navigator;
+  const content = <>{!childToken && <FamilyBackgroundSync />}{navigator}</>;
+  if (Platform.OS !== "android") return content;
 
   return (
     <View style={[styles.root, { backgroundColor: accentFill }]}>
@@ -93,7 +95,7 @@ const RootNavigator = () => {
           insets: { ...insets, top: 0 },
         }}
       >
-        {navigator}
+        {content}
       </SafeAreaProvider>
     </View>
   );

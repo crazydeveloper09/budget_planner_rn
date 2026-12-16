@@ -236,7 +236,7 @@ const UserIndexScreen: React.FC = () => {
 
       </View>
 
-      {isFamily ? <Pressable
+      {profile ? <Pressable
         onPress={() => navigation.navigate("FamilyPlan" as never)}
         style={[styles.rankCta, { backgroundColor: surfaces.surface }]}
         accessibilityRole="button"

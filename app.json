@@ -63,7 +63,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Aplikacja dodaje zdjęcia paragonów do wydatków.",
+          "photosPermission": "Aplikacja pozwala wybrać zdjęcia paragonów i awatary członków rodziny.",
           "cameraPermission": "Aplikacja robi zdjęcia paragonów do wydatków."
         }
       ],
